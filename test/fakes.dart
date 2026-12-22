@@ -300,6 +300,16 @@ class FakeAuthRepository implements AuthRepository {
     return signUpOutcome;
   }
 
+  /// Where the last Google sign-in asked to return to; '' for nowhere.
+  String? googleFrom;
+
+  @override
+  Future<void> signInWithGoogle({String? from}) async {
+    if (failure != null) throw failure!;
+    googleFrom = from ?? '';
+    Timer.run(() => _set(signsInAs));
+  }
+
   @override
   Future<void> sendPasswordReset(String email) async => resetSentTo = email;
 

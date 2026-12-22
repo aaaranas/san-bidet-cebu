@@ -38,6 +38,7 @@ again safely.
 | `0002_timestamptz.sql` | Timezone-aware `created_at` |
 | `0003_reports_access_and_moderation.sql` | Access details, rejection reasons, reports |
 | `0004_gis_hours_and_trust.sql` | PostGIS, opening hours, amenities, confirmations, tighter write rules |
+| `0005_google_usernames.sql` | Public names for Google sign-ups that do not reveal their email |
 
 An earlier `0003` stopped with *"column b.id must appear in the GROUP BY
 clause"* and undid itself. If you ran that one, run the current `0003` again.
@@ -49,11 +50,25 @@ update public.profiles set role = 'admin'
 where id = (select id from auth.users where email = 'you@example.com');
 ```
 
-### 2. Sign-in emails
+### 2. Sign-in
 
 In Supabase under **Authentication → URL Configuration**, set the site URL to
-the web app's address and add `https://<your-domain>/reset-password` to the
-redirect allow list. Without it, password reset links do not work.
+the web app's address and add these to the redirect allow list. Without them,
+password resets and Google sign-in do not come back to the right place.
+
+```
+https://<your-domain>/**
+ph.sanbidet.cebu://app/**
+```
+
+**Google.** Until this is done the button tells people to use their email.
+
+1. In [Google Cloud](https://console.cloud.google.com/auth/clients), set up the
+   consent screen, then create an OAuth client of type **Web application**. The
+   Android app uses this one too.
+2. Give it the redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`.
+3. In Supabase under **Authentication → Sign In / Providers → Google**, switch it
+   on and paste the client ID and secret. The secret belongs only there.
 
 ### 3. Configuration
 
@@ -109,6 +124,14 @@ Tests check WCAG AA text contrast in light and dark, that every control has a
 label and a 48 px target, and that screens still lay out at double text size.
 State is never shown by colour alone, reduced motion is respected, and the list
 offers everything the map does.
+
+## Brand
+
+- **Icon:** `tool/brand/mark.svg` is the master: a map pin holding a drop over a
+  basin. The Android vectors repeat its paths; the PNGs are exports of it.
+- **Font:** the name is set in `SanBidet`, which is Fredoka SemiBold with water
+  drops for dots, built by `tool/brand/build_font.py`. Use the `Wordmark` widget,
+  and keep the font for the name only.
 
 ## Building
 

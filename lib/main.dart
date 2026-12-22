@@ -24,6 +24,10 @@ Future<void> main() async {
         await rootBundle.loadString('assets/google_fonts/OFL-$font.txt'),
       );
     }
+    yield LicenseEntryWithLineBreaks(
+      ['SanBidet font'],
+      await rootBundle.loadString('assets/fonts/OFL-SanBidet.txt'),
+    );
   });
 
   // Real paths instead of `/#/...`. Without this a shared `/bidet/<id>` link

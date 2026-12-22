@@ -9,10 +9,11 @@ import 'auth_form.dart';
 /// One sign-in for everybody. Moderators get the Review tab because of their
 /// role, not because of which door they came in by.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.from});
+  const LoginScreen({super.key, this.from, this.googleFailed = false});
 
   /// Where to return to once signed in.
   final String? from;
+  final bool googleFailed;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -41,6 +42,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthSubmit {
         title: 'Welcome back',
         subtitle: 'Sign in to add, rate and confirm bidets.',
         children: [
+          GoogleSignIn(from: widget.from, failed: widget.googleFailed),
           Form(
             key: formKey,
             child: Column(

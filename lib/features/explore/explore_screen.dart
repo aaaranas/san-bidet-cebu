@@ -12,6 +12,7 @@ import '../../domain/bidet_query.dart';
 import '../../domain/geo.dart';
 import '../../state/location_controller.dart';
 import '../../widgets/bidet_bits.dart';
+import '../../widgets/brand.dart';
 import '../../widgets/common.dart';
 import '../map/base_map.dart';
 import 'bidet_map.dart';
@@ -307,13 +308,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         Insets.lg, Insets.lg, Insets.lg, 0),
                     sliver: SliverList.list(
                       children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            'Bidets in Cebu',
-                            style: context.texts.headlineSmall,
-                          ),
-                        ),
+                        const Wordmark(),
                         const SizedBox(height: Insets.md),
                         SearchField(
                           controller: _search,

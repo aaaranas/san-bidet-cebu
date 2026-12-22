@@ -82,4 +82,16 @@ do $$ begin assert pg_temp.fails($q$select confirm_bidet('10000000-0000-0000-000
 reset role; set role authenticated; select pg_temp.act_as('c');
 select reject_bidet('10000000-0000-0000-0000-000000000001', 'Closed down');
 do $$ begin assert (select bool_and(resolved) from bidet_reports), 'reports left open'; end $$;
+
+-- Google sign-ups get a public name that gives away nothing about the address.
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000e1', 'secret.one@x.test', '{"full_name": "José Rizal"}'),
+  ('00000000-0000-0000-0000-0000000000e2', 'secret.two@x.test', '{"full_name": "José Two"}'),
+  ('00000000-0000-0000-0000-0000000000e3', 'secret.three@x.test', '{"name": "secret.three@x.test"}'),
+  ('00000000-0000-0000-0000-0000000000e4', 'secret.four@x.test', '{"username": "Ana_1"}');
+do $$ declare n text[]; begin
+  select array_agg(username order by id) into n from profiles where email like 'secret.%';
+  assert n[1] = 'josé' and n[2] like 'josé\_%' and n[3] like 'user%' and n[4] = 'Ana_1', n::text;
+end $$;
 select 'policies: all assertions passed' as result;

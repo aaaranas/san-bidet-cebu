@@ -47,6 +47,15 @@
                 <data android:scheme="https"
                       android:host="san-bidet-cebu-admin.vercel.app"/>
             </intent-filter>
+
+            <!-- Where Google sign-in returns to. Listed in Supabase as
+                 ph.sanbidet.cebu://app/** -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="ph.sanbidet.cebu" android:host="app"/>
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

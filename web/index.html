@@ -17,7 +17,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="SanBidet">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
 
@@ -25,21 +25,28 @@
 
   <!-- Shown until Flutter paints its first frame. -->
   <style>
+    @font-face {
+      font-family: SanBidet;
+      src: url(assets/assets/fonts/SanBidet-SemiBold.ttf);
+    }
     html, body { height: 100%; margin: 0; background: #FFFFFF; }
     #loading {
       height: 100%; display: grid; place-content: center; justify-items: center;
       gap: 16px; font: 500 16px system-ui, sans-serif; color: #555B5E;
     }
-    #loading img { width: 64px; height: 64px; border-radius: 16px; }
+    #loading b { font: 600 28px SanBidet, system-ui, sans-serif; color: #0B6B45; }
+    #loading img { width: 72px; height: 72px; }
     @media (prefers-color-scheme: dark) {
       html, body { background: #131516; }
       #loading { color: #ADB4B6; }
+      #loading b { color: #63DBA7; }
     }
   </style>
 </head>
 <body>
   <div id="loading" role="status">
     <img src="icons/Icon-192.png" alt="">
+    <b>SanBidet Cebu</b>
     <span>Loading the map…</span>
   </div>
   <noscript>SanBidet Cebu needs JavaScript to show its map.</noscript>

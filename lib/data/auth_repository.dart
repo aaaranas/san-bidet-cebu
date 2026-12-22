@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_config.dart';
@@ -48,6 +52,13 @@ abstract interface class AuthRepository {
     required String username,
   });
 
+  /// Opens Google's sign-in page and returns before the person has finished:
+  /// on the web this page is replaced, on a phone a browser opens. They come
+  /// back to `/login`, and the new session arrives through [watchUser].
+  ///
+  /// [from] is where in the app to go afterwards.
+  Future<void> signInWithGoogle({String? from});
+
   /// Emails a link that opens `/reset-password` with a recovery session.
   Future<void> sendPasswordReset(String email);
 
@@ -62,8 +73,9 @@ class SupabaseAuthRepository implements AuthRepository {
 
   final SupabaseClient _client;
 
-  /// Cached role, refreshed whenever the auth state changes.
+  /// Cached from `profiles`, refreshed whenever the auth state changes.
   bool _isAdmin = false;
+  String? _profileName;
 
   @override
   AppUser? get currentUser => _toAppUser(_client.auth.currentUser);
@@ -73,7 +85,9 @@ class SupabaseAuthRepository implements AuthRepository {
     return AppUser(
       id: user.id,
       email: user.email,
-      username: user.userMetadata?['username'] as String?,
+      // Google accounts have no username of their own; the database gives them
+      // one, and it is what other people see.
+      username: _profileName ?? user.userMetadata?['username'] as String?,
       isAdmin: _isAdmin,
     );
   }
@@ -85,7 +99,10 @@ class SupabaseAuthRepository implements AuthRepository {
     _isAdmin = await _fetchIsAdmin(_client.auth.currentUser?.id);
     yield _toAppUser(_client.auth.currentUser);
 
-    await for (final state in _client.auth.onAuthStateChange) {
+    // A cancelled Google sign-in or a stale link arrives here as an error.
+    // Unhandled, it would end the stream and later sign-ins would go unseen.
+    final changes = _client.auth.onAuthStateChange.handleError((_) {});
+    await for (final state in changes) {
       final user = state.session?.user;
       _isAdmin = await _fetchIsAdmin(user?.id);
       yield _toAppUser(user);
@@ -98,13 +115,15 @@ class SupabaseAuthRepository implements AuthRepository {
   /// profile row, and that throw surfaced in the login screen as
   /// "Invalid email or password" — an error the user could never fix.
   Future<bool> _fetchIsAdmin(String? userId) async {
+    _profileName = null;
     if (userId == null) return false;
     try {
       final row = await _client
           .from('profiles')
-          .select('role')
+          .select('role, username')
           .eq('id', userId)
           .maybeSingle();
+      _profileName = row?['username'] as String?;
       return (row?['role'] as String?) == 'admin';
     } catch (_) {
       // A missing profile row or a transient failure means "not an admin",
@@ -143,6 +162,46 @@ class SupabaseAuthRepository implements AuthRepository {
         _isAdmin = await _fetchIsAdmin(res.user?.id);
         return SignUpOutcome.signedIn;
       });
+
+  /// Registered in AndroidManifest.xml and Info.plist.
+  static const _appScheme = 'ph.sanbidet.cebu://app';
+
+  @override
+  Future<void> signInWithGoogle({String? from}) => _guard(() async {
+        if (!await _googleEnabled()) {
+          throw const AuthFailure(
+            'Google sign-in is not switched on yet. Please use your email.',
+          );
+        }
+        final back = Uri(
+          path: '/login',
+          queryParameters: from == null ? null : {'from': from},
+        );
+        final opened = await _client.auth.signInWithOAuth(
+          OAuthProvider.google,
+          redirectTo: '${kIsWeb ? AppConfig.webOrigin : _appScheme}$back',
+          // Lets people with several Google accounts choose.
+          queryParams: {'prompt': 'select_account'},
+        );
+        if (!opened) {
+          throw const AuthFailure('Could not open Google. Please try again.');
+        }
+      });
+
+  /// Asks the server first: with Google switched off, its sign-in address is a
+  /// page of raw JSON. When in doubt, carry on and let Google decide.
+  Future<bool> _googleEnabled() async {
+    try {
+      final response = await http.get(
+        Uri.parse('${AppConfig.supabaseUrl}/auth/v1/settings'),
+        headers: {'apikey': AppConfig.supabaseAnonKey},
+      ).timeout(const Duration(seconds: 5));
+      final settings = jsonDecode(response.body) as Map<String, dynamic>;
+      return (settings['external'] as Map?)?['google'] != false;
+    } catch (_) {
+      return true;
+    }
+  }
 
   @override
   Future<void> sendPasswordReset(String email) => _guard(
@@ -191,5 +250,6 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<void> signOut() async {
     await _client.auth.signOut();
     _isAdmin = false;
+    _profileName = null;
   }
 }

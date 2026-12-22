@@ -67,6 +67,7 @@ class _SignupScreenState extends State<SignupScreen> with AuthSubmit {
       title: 'Join the map',
       subtitle: 'Add the bidets you find and rate the ones you use.',
       children: [
+        GoogleSignIn(from: widget.from),
         Form(
           key: formKey,
           child: Column(

@@ -107,7 +107,10 @@ GoRouter buildRouter(SessionController session, {String? initialLocation}) {
       GoRoute(
         path: Routes.login,
         builder: (_, state) =>
-            LoginScreen(from: state.uri.queryParameters['from']),
+            LoginScreen(
+          from: state.uri.queryParameters['from'],
+          googleFailed: state.uri.queryParameters.containsKey('error'),
+        ),
       ),
       GoRoute(
         path: Routes.signup,

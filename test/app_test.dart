@@ -399,6 +399,31 @@ void main() {
       expect(find.text('Bidets you added'), findsOneWidget);
     });
 
+    for (final path in ['/login', '/signup']) {
+      testWidgets('$path: Google signs in and returns to the task', (tester) async {
+        await open(tester, at: '$path?from=%2Fadd');
+        await tapText(tester, 'Continue with Google');
+        expect(auth.googleFrom, '/add');
+        expect(find.text('Add a bidet'), findsOneWidget);
+      });
+    }
+
+    testWidgets('says why Google cannot be used', (tester) async {
+      auth.failure = const AuthFailure('Google sign-in is not switched on yet.');
+      await open(tester, at: '/login');
+      await tapText(tester, 'Continue with Google');
+      expect(find.textContaining('not switched on'), findsOneWidget);
+    });
+
+    testWidgets('handles the return from Google on a phone', (tester) async {
+      await open(tester, at: 'ph.sanbidet.cebu://app/login?error=access_denied');
+      expect(find.textContaining('did not finish'), findsOneWidget);
+
+      auth = FakeAuthRepository(user: FakeAuthRepository.member);
+      await open(tester, at: 'ph.sanbidet.cebu://app/login?from=%2Fadd&code=x');
+      expect(find.text('Add a bidet'), findsOneWidget);
+    });
+
     testWidgets('never redirects off-site', (tester) async {
       auth = FakeAuthRepository(user: FakeAuthRepository.member);
       await open(tester, at: '/login?from=%2F%2Fevil.test');

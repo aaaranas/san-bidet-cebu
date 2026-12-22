@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/app_scope.dart';
 import '../../core/router.dart';
 import '../../core/ui.dart';
+import '../../widgets/brand.dart';
 
 /// Bottom bar on phones, side rail on wide screens.
 class AppShell extends StatelessWidget {
@@ -77,12 +78,7 @@ class AppShell extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: Insets.md),
                       child: Semantics(
                         label: 'SanBidet Cebu',
-                        child: CircleAvatar(
-                          radius: 22,
-                          backgroundColor: context.colors.primary,
-                          foregroundColor: context.colors.onPrimary,
-                          child: const Icon(Icons.water_drop),
-                        ),
+                        child: const BrandMark(),
                       ),
                     ),
                     destinations: [

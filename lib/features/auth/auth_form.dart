@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/router.dart';
 import '../../core/ui.dart';
 import '../../data/auth_repository.dart';
+import '../../core/app_scope.dart';
+import '../../widgets/brand.dart';
 import '../../widgets/common.dart';
 
 /// Layout shared by sign-in, sign-up and password reset.
@@ -36,6 +38,14 @@ class AuthPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const Row(
+                      children: [
+                        BrandMark(size: 40),
+                        SizedBox(width: Insets.md),
+                        Flexible(child: Wordmark(size: 26)),
+                      ],
+                    ),
+                    const SizedBox(height: Insets.xl),
                     Semantics(
                       header: true,
                       child: Text(title, style: context.texts.headlineMedium),
@@ -89,6 +99,71 @@ mixin AuthSubmit<T extends StatefulWidget> on State<T> {
           const SizedBox(height: Insets.lg),
         ],
       ];
+}
+
+/// Google first, since it is one tap and needs no new password. It both signs
+/// in and signs up, so the two screens share it.
+class GoogleSignIn extends StatefulWidget {
+  const GoogleSignIn({super.key, this.from, this.failed = false});
+
+  final String? from;
+
+  /// Whether they have just come back from Google without signing in.
+  final bool failed;
+
+  @override
+  State<GoogleSignIn> createState() => _GoogleSignInState();
+}
+
+class _GoogleSignInState extends State<GoogleSignIn> with AuthSubmit {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.failed) error = 'Google sign-in did not finish. Try again.';
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...errorNotice,
+          OutlinedButton(
+            onPressed: busy
+                ? null
+                : () => submit(
+                    () => context.auth.signInWithGoogle(from: widget.from)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (busy)
+                  const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2.5),
+                  )
+                else
+                  ExcludeSemantics(
+                    child: Image.asset('assets/brand/google_g.png', width: 20),
+                  ),
+                const SizedBox(width: Insets.md),
+                const Flexible(child: Text('Continue with Google')),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Insets.lg),
+            child: Row(
+              children: [
+                const Expanded(child: Divider()),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Insets.md),
+                  child: Text('or use email', style: context.texts.bodySmall),
+                ),
+                const Expanded(child: Divider()),
+              ],
+            ),
+          ),
+        ],
+      );
 }
 
 String? validateEmail(String? v) =>
