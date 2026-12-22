@@ -47,24 +47,56 @@ class BaseMap extends StatelessWidget {
   final List<Widget> layers;
   final EdgeInsets attributionPadding;
 
+  static final _day = _tone(light: 1, color: 0.5, offset: 5);
+  static final _night = _tone(light: -0.85, color: 0.25, offset: 240);
+
+  /// Scales brightness by [light] and keeps [color] of the difference between
+  /// each channel and that brightness. A negative [light] inverts the map while
+  /// the sea stays blue.
+  static ColorFilter _tone({
+    required double light,
+    required double color,
+    required double offset,
+  }) {
+    const luma = [0.2126, 0.7152, 0.0722];
+    return ColorFilter.matrix([
+      for (var row = 0; row < 3; row++) ...[
+        for (var col = 0; col < 3; col++)
+          (light - color) * luma[col] + (row == col ? color : 0),
+        0,
+        offset,
+      ],
+      0, 0, 0, 1, 0,
+    ]);
+  }
+
+  static Widget _filtered(ColorFilter? filter, Widget child) => filter == null
+      ? child
+      : ColorFiltered(colorFilter: filter, child: child);
+
   @override
   Widget build(BuildContext context) {
-    // Inverting the street tiles avoids a glaring white map at night. Imagery
-    // would only look wrong.
-    final invert = style == MapStyle.streets &&
-        Theme.of(context).brightness == Brightness.dark;
+    // Street tiles are toned down so the pins stand out, and darkened at night.
+    // Imagery would only look wrong.
+    final filter = style != MapStyle.streets
+        ? null
+        : Theme.of(context).brightness == Brightness.dark
+            ? _night
+            : _day;
 
     return FlutterMap(
       mapController: controller,
       options: options,
       children: [
         for (final url in style.tiles)
-          TileLayer(
-            key: ValueKey(url),
-            urlTemplate: url,
-            userAgentPackageName: AppConfig.tileUserAgent,
-            maxNativeZoom: 19,
-            tileBuilder: invert ? darkModeTileBuilder : null,
+          _filtered(
+            filter,
+            TileLayer(
+              key: ValueKey(url),
+              urlTemplate: url,
+              userAgentPackageName: AppConfig.tileUserAgent,
+              maxNativeZoom: 19,
+            ),
           ),
         ...layers,
         Align(

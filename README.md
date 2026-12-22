@@ -129,6 +129,11 @@ Build per ABI, or every device downloads the native code for all of them:
 flutter build apk --release --split-per-abi
 ```
 
+An arm64 APK is about 21 MB.
+
+Current stable Flutter needs Gradle 9.3.1 or newer, which the wrapper pins. Use
+JDK 17 or newer.
+
 **After changing dependencies, run `flutter clean`.** The generated
 `web_plugin_registrant.dart` is cached and keeps importing removed plugins.
 

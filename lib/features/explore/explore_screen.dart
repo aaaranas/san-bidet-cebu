@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -232,11 +234,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
         onSelect: _select,
         onOpenGroup: _openGroup,
         onTapEmpty: _deselect,
-        onReady: () {
+        // Not straight away: flutter_map still has its first size event to
+        // send, with the camera as it was. Moving before that makes it drop
+        // the new tiles and leaves the map blank.
+        onReady: () => Timer(Duration.zero, () {
+          if (!mounted) return;
           _mapReady = true;
           _centerOnFirstFix();
           _frameBidets();
-        },
+        }),
       );
 
   Widget _header(List<Result> results) => ResultsHeader(
