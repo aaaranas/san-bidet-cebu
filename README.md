@@ -92,8 +92,10 @@ commercial use.
   the form.
 - **QGIS:** connect to the database and load the `bidets_gis` view, which has a
   proper point geometry. Or use the GeoJSON or KML export in Review.
-- The map groups overlapping pins, and has street, satellite and terrain
-  backgrounds. **5-minute walking range** (in Layers) shades the area around
+- The map groups overlapping pins. Layers offers eight backgrounds: streets,
+  detailed (OpenStreetMap), satellite, hybrid, topographic, terrain, light and
+  dark. They are defined in `lib/features/map/map_style.dart`.
+- **5-minute walking range** (in Layers) shades the area around
   each bidet, so the gaps show where the map needs more.
 
 ## Architecture

@@ -14,7 +14,7 @@ import '../../state/location_controller.dart';
 import '../../widgets/bidet_bits.dart';
 import '../../widgets/brand.dart';
 import '../../widgets/common.dart';
-import '../map/base_map.dart';
+import '../map/layers_sheet.dart';
 import 'bidet_map.dart';
 import 'explore_controls.dart';
 
@@ -34,8 +34,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   BidetQuery _query = const BidetQuery();
   String? _selectedId;
-  MapStyle _style = MapStyle.streets;
-  bool _walkRange = false;
   bool _centeredOnUser = false;
   bool _mapReady = false;
   bool _framed = false;
@@ -148,19 +146,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
-  void _openLayers() => showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        builder: (_) => LayersSheet(
-          style: _style,
-          walkRange: _walkRange,
-          onChanged: (style, range) => setState(() {
-            _style = style;
-            _walkRange = range;
-          }),
-        ),
-      );
-
   void _openGroup(List<Bidet> bidets) => showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
@@ -195,7 +180,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([context.store, _location]),
+        listenable: Listenable.merge([context.store, _location, context.mapPrefs]),
         builder: (context, _) {
           if (!_framed) {
             WidgetsBinding.instance.addPostFrameCallback((_) => _frameBidets());
@@ -227,10 +212,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
       BidetMap(
         controller: _map,
         results: results,
-        style: _style,
+        style: context.mapPrefs.style,
         selectedId: selected?.bidet.id,
         user: _location.point,
-        showWalkRange: _walkRange,
+        showWalkRange: context.mapPrefs.walkRange,
         attributionPadding: EdgeInsets.only(bottom: bottom),
         onSelect: _select,
         onOpenGroup: _openGroup,
@@ -273,7 +258,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           RoundMapButton(
             icon: Icons.layers_outlined,
             tooltip: 'Map layers',
-            onPressed: _openLayers,
+            onPressed: () => LayersSheet.show(context),
           ),
           const SizedBox(height: Insets.sm),
           RoundMapButton(

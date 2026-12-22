@@ -6,6 +6,7 @@ import '../../data/models/bidet.dart';
 import '../../domain/bidet_query.dart';
 import '../../domain/geo.dart';
 import '../map/base_map.dart';
+import '../map/map_style.dart';
 
 /// The main map: clustered pins, the user's position and, optionally, the area
 /// within a short walk of each bidet.

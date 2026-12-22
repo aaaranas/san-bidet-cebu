@@ -3,32 +3,7 @@ import 'package:latlong2/latlong.dart' hide Path;
 
 import '../../core/app_config.dart';
 import '../../core/ui.dart';
-
-enum MapStyle {
-  streets('Streets', Icons.map_outlined),
-  satellite('Satellite', Icons.satellite_alt_outlined),
-  terrain('Terrain', Icons.terrain_outlined);
-
-  const MapStyle(this.label, this.icon);
-
-  final String label;
-  final IconData icon;
-
-  static const _esri = 'https://server.arcgisonline.com/ArcGIS/rest/services';
-
-  List<String> get tiles => switch (this) {
-        streets => [AppConfig.streetTiles],
-        // Imagery alone has no names on it, so labels are laid over the top.
-        satellite => [
-            '$_esri/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-            '$_esri/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-          ],
-        terrain => ['$_esri/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],
-      };
-
-  String get attribution =>
-      this == streets ? AppConfig.streetAttribution : '© Esri and contributors';
-}
+import 'map_style.dart';
 
 /// Tiles and attribution shared by every map in the app.
 class BaseMap extends StatelessWidget {
@@ -70,32 +45,41 @@ class BaseMap extends StatelessWidget {
     ]);
   }
 
-  static Widget _filtered(ColorFilter? filter, Widget child) => filter == null
-      ? child
-      : ColorFiltered(colorFilter: filter, child: child);
+  /// Tones the street map down so the pins stand out, and darkens every
+  /// drawn map at night.
+  static Widget toned(BuildContext context, MapStyle style, Widget child) {
+    final night = Theme.of(context).brightness == Brightness.dark;
+    final filter = night && style.followsTheme
+        ? _night
+        : style == MapStyle.streets
+            ? _day
+            : null;
+    return filter == null
+        ? child
+        : ColorFiltered(colorFilter: filter, child: child);
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Street tiles are toned down so the pins stand out, and darkened at night.
-    // Imagery would only look wrong.
-    final filter = style != MapStyle.streets
-        ? null
-        : Theme.of(context).brightness == Brightness.dark
-            ? _night
-            : _day;
-
     return FlutterMap(
       mapController: controller,
       options: options,
       children: [
-        for (final url in style.tiles)
-          _filtered(
-            filter,
-            TileLayer(
-              key: ValueKey(url),
-              urlTemplate: url,
-              userAgentPackageName: AppConfig.tileUserAgent,
-              maxNativeZoom: 19,
+        for (final source in style.sources)
+          toned(
+            context,
+            style,
+            Opacity(
+              opacity: source.opacity,
+              child: TileLayer(
+                key: ValueKey(source.url),
+                urlTemplate: source.url,
+                userAgentPackageName: AppConfig.tileUserAgent,
+                maxNativeZoom: source.maxZoom,
+                maxZoom: source.isLabels
+                    ? source.maxZoom.toDouble()
+                    : double.infinity,
+              ),
             ),
           ),
         ...layers,

@@ -4,6 +4,7 @@ import '../data/auth_repository.dart';
 import '../data/bidet_repository.dart';
 import '../state/bidet_store.dart';
 import '../state/location_controller.dart';
+import '../state/map_prefs.dart';
 import '../state/saved_store.dart';
 import '../state/session_controller.dart';
 
@@ -18,6 +19,7 @@ class AppScope extends InheritedWidget {
     required this.store,
     required this.saved,
     required this.location,
+    required this.mapPrefs,
     required super.child,
   });
 
@@ -27,6 +29,7 @@ class AppScope extends InheritedWidget {
   final BidetStore store;
   final SavedStore saved;
   final LocationController location;
+  final MapPrefs mapPrefs;
 
   @override
   bool updateShouldNotify(AppScope old) =>
@@ -48,4 +51,5 @@ extension AppScopeContext on BuildContext {
   BidetStore get store => _scope.store;
   SavedStore get saved => _scope.saved;
   LocationController get location => _scope.location;
+  MapPrefs get mapPrefs => _scope.mapPrefs;
 }

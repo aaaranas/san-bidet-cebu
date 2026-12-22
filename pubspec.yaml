@@ -1,7 +1,7 @@
 name: san_bidet_cebu
 description: "Find, share and review public bidets across Cebu."
 publish_to: 'none'
-version: 1.2.0+3
+version: 1.2.1+4
 
 environment:
   sdk: ^3.9.2

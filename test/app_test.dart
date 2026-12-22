@@ -8,6 +8,8 @@ import 'package:san_bidet_cebu/data/bidet_repository.dart';
 import 'package:san_bidet_cebu/data/models/bidet.dart';
 import 'package:san_bidet_cebu/domain/geo.dart';
 import 'package:san_bidet_cebu/features/explore/explore_screen.dart';
+import 'package:san_bidet_cebu/features/map/base_map.dart';
+import 'package:san_bidet_cebu/features/map/map_style.dart';
 import 'package:san_bidet_cebu/widgets/bidet_bits.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -112,6 +114,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(location.requests, 1);
       expect(find.text('Nearest'), findsOneWidget);
+    });
+
+    testWidgets('offers every map background and remembers the choice',
+        (tester) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('Map layers'));
+      await tester.pumpAndSettle();
+      for (final style in MapStyle.values) {
+        expect(find.text(style.label), findsOneWidget);
+      }
+      await tapText(tester, 'Hybrid');
+
+      await open(tester);
+      final map = tester.widget<BaseMap>(find.byType(BaseMap));
+      expect(map.style, MapStyle.hybrid);
+      expect(find.textContaining('Maxar'), findsOneWidget);
+    });
+
+    testWidgets('the layers sheet fits large text and labels its options',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester, size: const Size(320, 640), textScale: 2);
+      await tester.tap(find.byTooltip('Map layers'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      semantics.dispose();
     });
 
     testWidgets('filters the list', (tester) async {

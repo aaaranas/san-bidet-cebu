@@ -6,6 +6,7 @@ import '../../core/ui.dart';
 import '../../domain/geo.dart';
 import '../../widgets/common.dart';
 import '../map/base_map.dart';
+import '../map/map_style.dart';
 
 /// Full-screen "move the map under the pin" picker.
 ///
@@ -104,7 +105,7 @@ class _LocationPickerState extends State<_LocationPicker> {
                           : 'Streets'),
                       onPressed: () => setState(() => _style =
                           _style == MapStyle.streets
-                              ? MapStyle.satellite
+                              ? MapStyle.hybrid
                               : MapStyle.streets),
                     ),
                   ),

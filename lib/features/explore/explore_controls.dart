@@ -4,7 +4,6 @@ import '../../domain/bidet_query.dart';
 import '../../state/bidet_store.dart';
 import '../../widgets/bidet_bits.dart';
 import '../../widgets/common.dart';
-import '../map/base_map.dart';
 
 class SearchField extends StatelessWidget {
   const SearchField({
@@ -137,72 +136,6 @@ class RoundMapButton extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2.5),
                 )
               : Icon(icon, color: context.colors.onSurface),
-        ),
-      );
-}
-
-/// Map background and the walking-range overlay.
-class LayersSheet extends StatefulWidget {
-  const LayersSheet({
-    super.key,
-    required this.style,
-    required this.walkRange,
-    required this.onChanged,
-  });
-
-  final MapStyle style;
-  final bool walkRange;
-  final void Function(MapStyle style, bool walkRange) onChanged;
-
-  @override
-  State<LayersSheet> createState() => _LayersSheetState();
-}
-
-class _LayersSheetState extends State<LayersSheet> {
-  late MapStyle _style = widget.style;
-  late bool _walkRange = widget.walkRange;
-
-  void _update(VoidCallback change) {
-    setState(change);
-    widget.onChanged(_style, _walkRange);
-  }
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-              Insets.xl, 0, Insets.xl, Insets.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SectionTitle('Map background'),
-              const SizedBox(height: Insets.md),
-              Wrap(
-                spacing: Insets.sm,
-                children: [
-                  for (final s in MapStyle.values)
-                    ChoiceChip(
-                      label: Text(s.label),
-                      avatar: _style == s ? null : Icon(s.icon),
-                      selected: _style == s,
-                      onSelected: (_) => _update(() => _style = s),
-                    ),
-                ],
-              ),
-              const SizedBox(height: Insets.md),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('5-minute walking range'),
-                subtitle: const Text(
-                  'Shades the area near each bidet. The gaps are where the map '
-                  'needs new ones.',
-                ),
-                value: _walkRange,
-                onChanged: (v) => _update(() => _walkRange = v),
-              ),
-            ],
-          ),
         ),
       );
 }

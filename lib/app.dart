@@ -9,6 +9,7 @@ import 'data/bidet_repository.dart';
 import 'services/location_service.dart';
 import 'state/bidet_store.dart';
 import 'state/location_controller.dart';
+import 'state/map_prefs.dart';
 import 'state/saved_store.dart';
 import 'state/session_controller.dart';
 
@@ -40,6 +41,7 @@ class _SanBidetAppState extends State<SanBidetApp> {
   late final SessionController _session = SessionController(widget.auth);
   late final BidetStore _store = BidetStore(widget.repo, widget.prefs);
   late final SavedStore _saved = SavedStore(widget.prefs);
+  late final MapPrefs _mapPrefs = MapPrefs(widget.prefs);
   late final LocationController _location =
       LocationController(widget.locationService);
   late final GoRouter _router =
@@ -49,6 +51,7 @@ class _SanBidetAppState extends State<SanBidetApp> {
   void dispose() {
     _router.dispose();
     _location.dispose();
+    _mapPrefs.dispose();
     _saved.dispose();
     _store.dispose();
     _session.dispose();
@@ -63,6 +66,7 @@ class _SanBidetAppState extends State<SanBidetApp> {
         store: _store,
         saved: _saved,
         location: _location,
+        mapPrefs: _mapPrefs,
         child: MaterialApp.router(
           title: 'SanBidet Cebu',
           debugShowCheckedModeBanner: false,
