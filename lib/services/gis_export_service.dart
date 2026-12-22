@@ -5,140 +5,143 @@ import 'package:flutter/foundation.dart';
 import '../data/models/bidet.dart';
 import 'download/file_saver.dart';
 
-/// Turns the bidet dataset into GIS-ready files and hands them off to the
-/// platform share sheet.
-///
-/// GeoJSON (EPSG:4326 / WGS84) is the interchange format here because every
-/// desktop GIS — QGIS, ArcGIS Pro, etc. — opens it natively and can re-export
-/// it to an ESRI Shapefile in one step (in QGIS: right-click the layer →
-/// Export → Save Features As → ESRI Shapefile). Generating a raw .shp bundle
-/// on-device would mean emitting four coupled binary files (.shp/.shx/.dbf/
-/// .prj); GeoJSON is a single, lossless, text source for all of them.
-enum GisFormat { geoJson, csv }
+/// GIS interchange formats. GeoJSON is the lossless one; QGIS and ArcGIS open
+/// it directly and can save it on as a Shapefile.
+enum GisFormat {
+  geoJson('GeoJSON', 'geojson', 'application/geo+json',
+      'Best for QGIS and ArcGIS'),
+  csv('CSV with WKT', 'csv', 'text/csv', 'For spreadsheets and PostGIS'),
+  kml('KML', 'kml', 'application/vnd.google-earth.kml+xml',
+      'For Google Earth and My Maps');
+
+  const GisFormat(this.label, this.extension, this.mimeType, this.hint);
+
+  final String label;
+  final String extension;
+  final String mimeType;
+  final String hint;
+}
 
 class GisExportService {
   const GisExportService();
 
-  /// Builds an RFC 7946 FeatureCollection. Coordinates are [lon, lat].
-  String buildGeoJson(List<Bidet> bidets) {
-    final features = bidets.map((b) {
-      return {
-        'type': 'Feature',
-        'geometry': {
-          'type': 'Point',
-          'coordinates': [b.longitude, b.latitude],
-        },
-        'properties': _properties(b),
+  String build(List<Bidet> bidets, GisFormat format) => switch (format) {
+        GisFormat.geoJson => buildGeoJson(bidets),
+        GisFormat.csv => buildCsv(bidets),
+        GisFormat.kml => buildKml(bidets),
       };
-    }).toList();
 
-    final collection = {
-      'type': 'FeatureCollection',
-      'name': 'san_bidet_cebu',
-      // CRS84 is lon/lat WGS84 — the default GeoJSON datum.
-      'crs': {
-        'type': 'name',
-        'properties': {'name': 'urn:ogc:def:crs:OGC:1.3:CRS84'},
-      },
-      'features': features,
-    };
-
-    return const JsonEncoder.withIndent('  ').convert(collection);
+  /// Hands the file to the user and returns its name.
+  Future<String> export(List<Bidet> bidets, GisFormat format) async {
+    final day = DateTime.now().toIso8601String().split('T').first;
+    final fileName = 'san_bidet_cebu_$day.${format.extension}';
+    await saveFile(
+      bytes: Uint8List.fromList(utf8.encode(build(bidets, format))),
+      fileName: fileName,
+      mimeType: format.mimeType,
+    );
+    return fileName;
   }
 
-  /// Delimited points with a WKT geometry column — handy for importing as a
-  /// "delimited text layer" or loading straight into PostGIS.
+  /// RFC 7946. Coordinates are [longitude, latitude] in WGS84.
+  String buildGeoJson(List<Bidet> bidets) =>
+      const JsonEncoder.withIndent('  ').convert({
+        'type': 'FeatureCollection',
+        'name': 'san_bidet_cebu',
+        'features': [
+          for (final b in bidets)
+            {
+              'type': 'Feature',
+              'id': b.id,
+              'geometry': {
+                'type': 'Point',
+                'coordinates': [b.longitude, b.latitude],
+              },
+              'properties': _attributes(b),
+            },
+        ],
+      });
+
   String buildCsv(List<Bidet> bidets) {
-    const headers = [
-      'id',
-      'place_name',
-      'floor',
-      'type',
-      'latitude',
-      'longitude',
-      'wkt',
-      'rating',
-      'rating_count',
-      'cleanliness_rating',
-      'pressure_rating',
-      'accessibility_rating',
-      'privacy_rating',
-      'status',
-      'created_at',
+    final headers = [
+      ..._attributes(_blank).keys, 'latitude', 'longitude', 'wkt', //
     ];
-
-    final rows = <String>[headers.join(',')];
-    for (final b in bidets) {
-      rows.add([
-        b.id,
-        b.placeName,
-        b.floor,
-        b.type.id,
-        b.latitude.toString(),
-        b.longitude.toString(),
-        'POINT (${b.longitude} ${b.latitude})',
-        b.rating.toString(),
-        b.ratingCount.toString(),
-        b.cleanlinessRating.toString(),
-        b.pressureRating.toString(),
-        b.accessibilityRating.toString(),
-        b.privacyRating.toString(),
-        b.status.id,
-        b.createdAt.toIso8601String(),
-      ].map(_csvCell).join(','));
-    }
-    return rows.join('\n');
+    return [
+      headers.join(','),
+      for (final b in bidets)
+        [
+          ..._attributes(b).values.map(_csvCell),
+          '${b.latitude}',
+          '${b.longitude}',
+          'POINT (${b.longitude} ${b.latitude})',
+        ].join(','),
+    ].join('\n');
   }
 
-  Map<String, dynamic> _properties(Bidet b) => {
+  String buildKml(List<Bidet> bidets) {
+    final out = StringBuffer()
+      ..writeln('<?xml version="1.0" encoding="UTF-8"?>')
+      ..writeln('<kml xmlns="http://www.opengis.net/kml/2.2"><Document>')
+      ..writeln('<name>SanBidet Cebu</name>');
+    for (final b in bidets) {
+      out.writeln('<Placemark><name>${_xml(b.placeName)}</name><ExtendedData>');
+      _attributes(b).forEach((key, value) {
+        if (value == null) return;
+        out.writeln('<Data name="$key"><value>${_xml('$value')}</value></Data>');
+      });
+      out.writeln('</ExtendedData><Point><coordinates>'
+          '${b.longitude},${b.latitude}</coordinates></Point></Placemark>');
+    }
+    out.writeln('</Document></kml>');
+    return out.toString();
+  }
+
+  static final _blank = Bidet(
+    id: '',
+    placeName: '',
+    floor: '',
+    type: BidetType.sprayHose,
+    latitude: 0,
+    longitude: 0,
+    createdAt: DateTime.utc(2000),
+  );
+
+  /// One attribute table for all three formats.
+  Map<String, Object?> _attributes(Bidet b) => {
         'id': b.id,
         'place_name': b.placeName,
         'floor': b.floor,
         'type': b.type.id,
-        'type_label': b.typeLabel,
+        'type_label': b.type.label,
+        'access_type': b.accessType.id,
+        'fee_note': b.feeNote,
+        ...b.hours.toMap(),
+        'hours_note': b.hoursNote,
+        'amenities': b.amenities.map((a) => a.id).join(';'),
         'rating': b.rating,
         'rating_count': b.ratingCount,
         'cleanliness_rating': b.cleanlinessRating,
         'pressure_rating': b.pressureRating,
         'accessibility_rating': b.accessibilityRating,
         'privacy_rating': b.privacyRating,
+        'confirm_count': b.confirmCount,
+        'last_confirmed_at': b.lastConfirmedAt?.toUtc().toIso8601String(),
         'status': b.status.id,
-        'created_at': b.createdAt.toIso8601String(),
+        'created_at': b.createdAt.toUtc().toIso8601String(),
         'image_url': b.imageUrl,
       };
 
-  String _csvCell(String value) {
-    if (value.contains(',') ||
-        value.contains('"') ||
-        value.contains('\n')) {
-      return '"${value.replaceAll('"', '""')}"';
+  String _csvCell(Object? value) {
+    var text = value?.toString() ?? '';
+    // Names come from the public. A leading = + - @ would run as a formula
+    // when a moderator opens the file in a spreadsheet.
+    if (value is String && text.startsWith(RegExp(r'[=+\-@\t\r]'))) {
+      text = "'$text";
     }
-    return value;
+    return text.contains(RegExp('[,"\n\r]'))
+        ? '"${text.replaceAll('"', '""')}"'
+        : text;
   }
 
-  /// Writes the chosen format to a file and opens the share sheet. Returns the
-  /// file name that was shared.
-  Future<String> export(List<Bidet> bidets, GisFormat format) async {
-    final stamp = DateTime.now().toIso8601String().split('T').first;
-    final String content;
-    final String fileName;
-    final String mime;
-
-    switch (format) {
-      case GisFormat.geoJson:
-        content = buildGeoJson(bidets);
-        fileName = 'san_bidet_cebu_$stamp.geojson';
-        mime = 'application/geo+json';
-        break;
-      case GisFormat.csv:
-        content = buildCsv(bidets);
-        fileName = 'san_bidet_cebu_$stamp.csv';
-        mime = 'text/csv';
-        break;
-    }
-
-    final bytes = Uint8List.fromList(utf8.encode(content));
-    await saveFile(bytes: bytes, fileName: fileName, mimeType: mime);
-    return fileName;
-  }
+  String _xml(String s) => const HtmlEscape().convert(s);
 }

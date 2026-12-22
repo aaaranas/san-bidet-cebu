@@ -118,6 +118,7 @@ $$;
 -- Contributor names must be readable to show attribution. This exposes only
 -- id/username/role — never email.
 drop policy if exists profiles_select_self on public.profiles;
+drop policy if exists profiles_select_public on public.profiles;
 create policy profiles_select_public on public.profiles
   for select using (true);
 
@@ -219,30 +220,29 @@ as $$
   with box as (
     select p_radius_m / 111320.0 as d_lat,
            p_radius_m / (111320.0 * greatest(cos(radians(p_lat)), 0.01)) as d_lng
+  ),
+  candidates as (
+    select b.id,
+           b.place_name,
+           b.floor,
+           b.type,
+           b.status,
+           2 * 6371000 * asin(
+             sqrt(
+               power(sin(radians(b.latitude - p_lat) / 2), 2) +
+               cos(radians(p_lat)) * cos(radians(b.latitude)) *
+               power(sin(radians(b.longitude - p_lng) / 2), 2)
+             )
+           ) as distance_m
+    from public.bidets b, box
+    where b.latitude between p_lat - box.d_lat and p_lat + box.d_lat
+      and b.longitude between p_lng - box.d_lng and p_lng + box.d_lng
+      and b.status <> 'rejected'
   )
-  select b.id,
-         b.place_name,
-         b.floor,
-         b.type,
-         b.status,
-         2 * 6371000 * asin(
-           sqrt(
-             power(sin(radians(b.latitude - p_lat) / 2), 2) +
-             cos(radians(p_lat)) * cos(radians(b.latitude)) *
-             power(sin(radians(b.longitude - p_lng) / 2), 2)
-           )
-         ) as distance_m
-  from public.bidets b, box
-  where b.latitude between p_lat - box.d_lat and p_lat + box.d_lat
-    and b.longitude between p_lng - box.d_lng and p_lng + box.d_lng
-    and b.status <> 'rejected'
-  having 2 * 6371000 * asin(
-           sqrt(
-             power(sin(radians(b.latitude - p_lat) / 2), 2) +
-             cos(radians(p_lat)) * cos(radians(b.latitude)) *
-             power(sin(radians(b.longitude - p_lng) / 2), 2)
-           )
-         ) <= p_radius_m
+  -- Filtered in an outer query. This used to be a HAVING with no GROUP BY,
+  -- which Postgres rejects, so the whole migration rolled back.
+  select * from candidates
+  where distance_m <= p_radius_m
   order by distance_m
   limit 5;
 $$;
@@ -258,6 +258,7 @@ grant execute on function public.bidets_near(double precision, double precision,
 -- and never read it — which is why the rating sheet always opened blank even
 -- though submit_bidet_rating() upserts.
 drop policy if exists ratings_select_all on public.bidet_ratings;
+drop policy if exists ratings_select_own_or_admin on public.bidet_ratings;
 create policy ratings_select_own_or_admin on public.bidet_ratings
   for select using (user_id = auth.uid() or public.is_admin());
 

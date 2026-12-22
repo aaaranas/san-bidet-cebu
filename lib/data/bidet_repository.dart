@@ -5,80 +5,56 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/app_config.dart';
 import 'models/bidet.dart';
 
-/// Everything the app can do with bidet records.
-///
-/// Screens depend on this interface rather than on Supabase directly, which is
-/// what makes them testable (see `test/`) and what would make a future backend
-/// swap a single-class change.
-/// Raised for write failures the UI should show verbatim. Row-level security
-/// rejections in particular are worth naming: they look like a network error
-/// but are really "you are not allowed to do that", and the generic message
-/// sent people looking in the wrong place.
+/// A failure whose message is fit to show as it is.
 class BidetFailure implements Exception {
-  final String message;
   const BidetFailure(this.message);
+  final String message;
 
   @override
   String toString() => message;
 }
 
+/// Everything the app can do with bidet records. Screens depend on this rather
+/// than on Supabase, which is what makes them testable (see `test/fakes.dart`).
 abstract interface class BidetRepository {
-  /// Live stream of approved bidets.
+  /// Live approved bidets.
   Stream<List<Bidet>> watchApproved();
-
-  Future<List<Bidet>> fetchAll();
-
-  Future<List<Bidet>> fetchPending();
-
+  Future<List<Bidet>> fetchApproved();
   Future<Bidet> fetchById(String id);
 
-  Future<int> countApproved();
-
-  /// Returns the created row so the caller has the server-assigned id.
-  Future<Bidet> add(Bidet bidet, {String? userId});
-
-  Future<String?> uploadImage(Uint8List bytes, String bidetId, String fileName);
-
-  Future<void> setImageUrl(String id, String imageUrl);
-
-  /// Bidets this user submitted, any status — so a contributor can see that
-  /// something is still pending, or why it was turned down.
+  // Contributing ------------------------------------------------------------
+  /// Everything this user submitted, in any state.
   Future<List<Bidet>> fetchMine(String userId);
+  Future<List<NearbyBidet>> findNearby(double latitude, double longitude);
 
-  /// Every approved bidet, for the moderator's browse view.
-  Future<List<Bidet>> fetchApproved();
+  /// Stores a photo and returns its public URL. Done before the row is written,
+  /// because contributors may not edit a listing once it is published.
+  Future<String> uploadPhoto(Uint8List bytes, String fileName);
+  Future<Bidet> add(Bidet bidet, {required String? userId});
 
-  Future<void> approve(String id);
-
-  /// Rejects with a reason instead of deleting, so the contributor gets an
-  /// explanation and cannot silently resubmit the same place.
-  Future<void> reject(String id, String reason);
-
+  /// Saves edited details. From a contributor this also puts the listing back
+  /// in the review queue; the database enforces that.
+  Future<Bidet> update(Bidet bidet);
   Future<void> delete(String id);
 
-  /// This user's own rating for a bidet, if they have rated it.
+  // Community ---------------------------------------------------------------
   Future<BidetRating?> fetchMyRating(String bidetId);
-
-  /// Ids of bidets this user has already rated, for marking the list and map.
   Future<Set<String>> fetchRatedIds();
+  Future<void> rate(String bidetId, BidetRating rating);
 
-  /// Existing bidets within [radiusMeters] of a point, nearest first — used to
-  /// catch duplicates before they are created.
-  Future<List<NearbyBidet>> findNearby(
-    double latitude,
-    double longitude, {
-    double radiusMeters,
-  });
-
-  /// Flags a listing as gone, broken or wrong.
+  /// Records that this user found it there and working.
+  Future<void> confirm(String bidetId);
   Future<void> report(String bidetId, ReportKind kind, String? note);
 
-  /// Open report counts keyed by bidet id, for the moderation queue.
-  Future<Map<String, int>> fetchOpenReportCounts();
+  // Moderation --------------------------------------------------------------
+  Future<List<Bidet>> fetchAll();
+  Future<List<Bidet>> fetchPending();
+  Future<void> approve(String id);
+  Future<void> reject(String id, String reason);
+  Future<List<BidetReport>> fetchOpenReports();
 
-  /// Records one user's rating. Averaging happens in the database so
-  /// concurrent raters cannot clobber each other.
-  Future<void> rate(String bidetId, BidetRating rating);
+  /// Closes every open report about a listing.
+  Future<void> resolveReports(String bidetId);
 }
 
 class SupabaseBidetRepository implements BidetRepository {
@@ -88,67 +64,138 @@ class SupabaseBidetRepository implements BidetRepository {
 
   static const _table = 'bidets';
 
+  /// Embeds the contributor's username (foreign key from migration 0003).
+  static const _withProfile =
+      '*, profiles!bidets_submitted_by_profile_fkey(username)';
+
   @override
-  Stream<List<Bidet>> watchApproved() {
-    // Realtime replaces the old 5-second Stream.periodic poll: the server
-    // pushes changes, so there is no fixed-interval traffic and no rebuild
-    // storm. Filtering by status happens client-side because Supabase's
-    // realtime stream builder does not support .eq() alongside .order().
-    return _db
-        .from(_table)
-        .stream(primaryKey: ['id'])
-        .order('created_at')
-        .map((rows) => rows
-            .map(Bidet.fromMap)
-            .where((b) => b.status == BidetStatus.approved)
-            .toList(growable: false));
+  Stream<List<Bidet>> watchApproved() => _db
+      .from(_table)
+      .stream(primaryKey: ['id'])
+      .order('created_at')
+      // Admins and authors can also see unpublished rows, so filter here.
+      .map((rows) => [
+            for (final row in rows)
+              if (row['status'] == BidetStatus.approved.id) Bidet.fromMap(row),
+          ]);
+
+  Future<List<Bidet>> _fetch({
+    String? column,
+    Object? equals,
+    bool ascending = false,
+  }) =>
+      _guard(() async {
+        var query = _db.from(_table).select(_withProfile);
+        if (column != null) query = query.eq(column, equals!);
+        final rows = await query.order('created_at', ascending: ascending);
+        return rows.map(Bidet.fromMap).toList();
+      });
+
+  @override
+  Future<List<Bidet>> fetchApproved() =>
+      _fetch(column: 'status', equals: BidetStatus.approved.id);
+
+  /// Oldest first, so nobody waits behind newer submissions.
+  @override
+  Future<List<Bidet>> fetchPending() => _fetch(
+        column: 'status',
+        equals: BidetStatus.pending.id,
+        ascending: true,
+      );
+
+  @override
+  Future<List<Bidet>> fetchMine(String userId) =>
+      _fetch(column: 'submitted_by', equals: userId);
+
+  @override
+  Future<List<Bidet>> fetchAll() => _fetch();
+
+  @override
+  Future<Bidet> fetchById(String id) => _guard(() async => Bidet.fromMap(
+        await _db.from(_table).select(_withProfile).eq('id', id).single(),
+      ));
+
+  @override
+  Future<List<NearbyBidet>> findNearby(double latitude, double longitude) =>
+      _guard(() async {
+        final rows = await _db.rpc('bidets_near', params: {
+          'p_lat': latitude,
+          'p_lng': longitude,
+          'p_radius_m': 120,
+        });
+        return [
+          for (final r in rows as List)
+            NearbyBidet.fromMap(r as Map<String, dynamic>),
+        ];
+      });
+
+  @override
+  Future<String> uploadPhoto(Uint8List bytes, String fileName) async {
+    final userId = _requireUser('Sign in to add a photo.');
+    if (bytes.length > AppConfig.maxPhotoBytes) {
+      throw const BidetFailure('That photo is over 5 MB. Try a smaller one.');
+    }
+
+    // From the picker's file name, never a path: on web the path is a blob URL.
+    final ext = fileName.contains('.')
+        ? fileName.split('.').last.toLowerCase()
+        : 'jpg';
+    final type = switch (ext) {
+      'png' || 'webp' || 'heic' => ext,
+      _ => 'jpeg',
+    };
+    final path =
+        '$userId/${DateTime.now().microsecondsSinceEpoch}.${type == 'jpeg' ? 'jpg' : type}';
+
+    final bucket = _db.storage.from(AppConfig.storageBucket);
+    await bucket.uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(contentType: 'image/$type'),
+    );
+    return bucket.getPublicUrl(path);
   }
 
   @override
-  Future<List<Bidet>> fetchAll() async {
-    final data = await _db.from(_table).select().order('created_at');
-    return data.map(Bidet.fromMap).toList();
+  Future<Bidet> add(Bidet bidet, {required String? userId}) {
+    if (userId == null) {
+      throw const BidetFailure('Sign in to add a bidet.');
+    }
+    return _guard(() async => Bidet.fromMap(
+          await _db
+              .from(_table)
+              .insert(bidet.toInsert(userId: userId))
+              .select()
+              .single(),
+        ));
   }
 
   @override
-  Future<List<Bidet>> fetchPending() async {
-    final data = await _db
-        .from(_table)
-        .select()
-        .eq('status', BidetStatus.pending.id)
-        .order('created_at');
-    return data.map(Bidet.fromMap).toList();
-  }
-
-  /// Embeds the contributor's username through the profiles foreign key added
-  /// in migration 0003.
-  static const _withProfile = '*, profiles!bidets_submitted_by_profile_fkey(username)';
-
-  @override
-  Future<Bidet> fetchById(String id) async {
-    final data = await _db.from(_table).select(_withProfile).eq('id', id).single();
-    return Bidet.fromMap(data);
-  }
-
-  @override
-  Future<List<Bidet>> fetchMine(String userId) async {
-    final data = await _db
-        .from(_table)
-        .select(_withProfile)
-        .eq('submitted_by', userId)
-        .order('created_at', ascending: false);
-    return data.map(Bidet.fromMap).toList();
-  }
+  Future<Bidet> update(Bidet bidet) => _guard(() async {
+        final row = await _db
+            .from(_table)
+            .update(bidet.toDetails())
+            .eq('id', bidet.id)
+            .select(_withProfile)
+            .maybeSingle();
+        // Row level security filters rather than fails, so a refused update
+        // looks like success with nothing in it.
+        if (row == null) {
+          throw const BidetFailure(
+            'This listing can no longer be edited. It may have just been '
+            'reviewed.',
+          );
+        }
+        return Bidet.fromMap(row);
+      });
 
   @override
-  Future<List<Bidet>> fetchApproved() async {
-    final data = await _db
-        .from(_table)
-        .select(_withProfile)
-        .eq('status', BidetStatus.approved.id)
-        .order('created_at', ascending: false);
-    return data.map(Bidet.fromMap).toList();
-  }
+  Future<void> delete(String id) => _guard(() async {
+        final rows = await _db.from(_table).delete().eq('id', id).select('id');
+        if (rows.isEmpty) {
+          throw const BidetFailure('This listing can no longer be removed.');
+        }
+      });
 
   @override
   Future<BidetRating?> fetchMyRating(String bidetId) async {
@@ -166,184 +213,104 @@ class SupabaseBidetRepository implements BidetRepository {
   @override
   Future<Set<String>> fetchRatedIds() async {
     final userId = _db.auth.currentUser?.id;
-    if (userId == null) return <String>{};
+    if (userId == null) return {};
     final rows = await _db
         .from('bidet_ratings')
         .select('bidet_id')
         .eq('user_id', userId);
-    return rows.map((r) => r['bidet_id'].toString()).toSet();
+    return {for (final r in rows) r['bidet_id'].toString()};
   }
 
+  /// The averages are recomputed inside the database, so people rating at the
+  /// same time cannot overwrite each other.
   @override
-  Future<List<NearbyBidet>> findNearby(
-    double latitude,
-    double longitude, {
-    double radiusMeters = 120,
-  }) async {
-    final rows = await _db.rpc('bidets_near', params: {
-      'p_lat': latitude,
-      'p_lng': longitude,
-      'p_radius_m': radiusMeters,
-    });
-    return (rows as List)
-        .map((r) => NearbyBidet.fromMap(r as Map<String, dynamic>))
-        .toList();
-  }
+  Future<void> rate(String bidetId, BidetRating rating) =>
+      _guard(() => _db.rpc('submit_bidet_rating', params: {
+            'p_bidet_id': bidetId,
+            'p_cleanliness': rating.cleanliness,
+            'p_pressure': rating.pressure,
+            'p_accessibility': rating.accessibility,
+            'p_privacy': rating.privacy,
+          }));
 
   @override
-  Future<void> report(String bidetId, ReportKind kind, String? note) async {
-    final userId = _db.auth.currentUser?.id;
-    if (userId == null) {
-      throw const BidetFailure('Sign in to report a problem.');
-    }
-    try {
-      await _db.from('bidet_reports').insert({
-        'bidet_id': bidetId,
-        'user_id': userId,
-        'kind': kind.id,
-        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-      });
-    } on PostgrestException catch (e) {
-      throw BidetFailure(_friendly(e));
-    }
-  }
-
-  @override
-  Future<Map<String, int>> fetchOpenReportCounts() async {
-    final rows = await _db.rpc('open_report_counts');
-    return {
-      for (final r in (rows as List))
-        (r as Map<String, dynamic>)['bidet_id'].toString():
-            (r['open_reports'] as num).toInt(),
-    };
-  }
-
-  @override
-  Future<int> countApproved() async {
-    final rows = await _db
-        .from(_table)
-        .select('id')
-        .eq('status', BidetStatus.approved.id)
-        .count(CountOption.exact);
-    return rows.count;
-  }
-
-  @override
-  Future<Bidet> add(Bidet bidet, {String? userId}) async {
-    // Without an id the row cannot satisfy the insert policy
-    // (`submitted_by = auth.uid()`), and Postgres reports that as a generic
-    // RLS violation. Fail here instead, where the cause is obvious.
-    if (userId == null || userId.isEmpty) {
-      throw const BidetFailure(
-        'You need to be signed in to add a bidet. Sign in and try again.',
+  Future<void> confirm(String bidetId) => _guard(
+        () => _db.rpc('confirm_bidet', params: {'p_bidet_id': bidetId}),
       );
-    }
 
-    try {
-      final data = await _db
-          .from(_table)
-          .insert(bidet.toInsert(userId: userId))
-          .select()
-          .single();
-      return Bidet.fromMap(data);
-    } on PostgrestException catch (e) {
-      throw BidetFailure(_friendly(e));
-    }
-  }
-
-  /// Turns Postgres error codes into something a person can act on.
-  String _friendly(PostgrestException e) {
-    final code = e.code ?? '';
-    final msg = e.message.toLowerCase();
-
-    // 42501 = insufficient privilege, which is what a row-level-security
-    // rejection surfaces as.
-    if (code == '42501' || msg.contains('row-level security')) {
-      return 'The database rejected this submission. Your session may have '
-          'expired — sign out and back in, then try again.';
-    }
-    if (code == '23505') {
-      return 'That bidet already exists.';
-    }
-    if (code == '23502') {
-      return 'Something required was missing from the submission.';
-    }
-    if (code == '23503') {
-      return 'Your account is not fully set up yet. Sign out and back in.';
-    }
-    return 'Could not save this bidet: ${e.message}';
+  @override
+  Future<void> report(String bidetId, ReportKind kind, String? note) {
+    final userId = _requireUser('Sign in to report a problem.');
+    return _guard(() => _db.from('bidet_reports').insert({
+          'bidet_id': bidetId,
+          'user_id': userId,
+          'kind': kind.id,
+          if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        }));
   }
 
   @override
-  Future<String?> uploadImage(
-    Uint8List bytes,
-    String bidetId,
-    String fileName,
-  ) async {
-    // Derive the extension from the picker-supplied *file name*, never from
-    // XFile.path: on web that path is a blob: URL whose host contains dots, so
-    // splitting it yielded a bogus extension and a corrupt content type.
-    final dot = fileName.lastIndexOf('.');
-    final ext = dot > 0 && dot < fileName.length - 1
-        ? fileName.substring(dot + 1).toLowerCase()
-        : 'jpg';
-    final safeExt = _allowedExtensions.contains(ext) ? ext : 'jpg';
-    final contentType = safeExt == 'jpg' ? 'jpeg' : safeExt;
-
-    final storageName =
-        '${bidetId}_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
-
-    final storage = _db.storage.from(AppConfig.storageBucket);
-    await storage.uploadBinary(
-      storageName,
-      bytes,
-      fileOptions: FileOptions(contentType: 'image/$contentType'),
-    );
-    return storage.getPublicUrl(storageName);
-  }
-
-  static const _allowedExtensions = {'jpg', 'jpeg', 'png', 'webp', 'heic'};
+  Future<void> approve(String id) => _guard(
+        () => _db.rpc('approve_bidet', params: {'p_bidet_id': id}),
+      );
 
   @override
-  Future<void> setImageUrl(String id, String imageUrl) =>
-      _db.from(_table).update({'image_url': imageUrl}).eq('id', id);
+  Future<void> reject(String id, String reason) =>
+      _guard(() => _db.rpc('reject_bidet', params: {
+            'p_bidet_id': id,
+            'p_reason': reason,
+          }));
 
   @override
-  Future<void> approve(String id) async {
-    // The RPC stamps reviewed_by/reviewed_at, which a plain update cannot.
-    try {
-      await _db.rpc('approve_bidet', params: {'p_bidet_id': id});
-    } on PostgrestException catch (e) {
-      throw BidetFailure(_friendly(e));
-    }
-  }
-
-  @override
-  Future<void> reject(String id, String reason) async {
-    try {
-      await _db.rpc('reject_bidet', params: {
-        'p_bidet_id': id,
-        'p_reason': reason,
+  Future<List<BidetReport>> fetchOpenReports() => _guard(() async {
+        final rows = await _db
+            .from('bidet_reports')
+            .select('*, profiles(username)')
+            .eq('resolved', false)
+            .order('created_at');
+        return rows.map(BidetReport.fromMap).toList();
       });
+
+  @override
+  Future<void> resolveReports(String bidetId) => _guard(
+        () => _db
+            .from('bidet_reports')
+            .update({'resolved': true})
+            .eq('bidet_id', bidetId)
+            .eq('resolved', false),
+      );
+
+  String _requireUser(String message) =>
+      _db.auth.currentUser?.id ?? (throw BidetFailure(message));
+
+  Future<T> _guard<T>(Future<T> Function() action) async {
+    try {
+      return await action();
     } on PostgrestException catch (e) {
-      throw BidetFailure(_friendly(e));
+      throw BidetFailure(describeDatabaseError(e.code, e.message));
     }
   }
+}
 
-  @override
-  Future<void> delete(String id) => _db.from(_table).delete().eq('id', id);
-
-  @override
-  Future<void> rate(String bidetId, BidetRating rating) async {
-    // submit_bidet_rating() upserts into `bidet_ratings` and recomputes the
-    // averages atomically inside one transaction. See
-    // supabase/migrations/0001_ratings_and_policies.sql.
-    await _db.rpc('submit_bidet_rating', params: {
-      'p_bidet_id': bidetId,
-      'p_cleanliness': rating.cleanliness,
-      'p_pressure': rating.pressure,
-      'p_accessibility': rating.accessibility,
-      'p_privacy': rating.privacy,
-    });
+/// Turns Postgres error codes into something a person can act on.
+String describeDatabaseError(String? code, String message) {
+  final text = message.toLowerCase();
+  if (text.contains('bidets_in_cebu')) {
+    return 'That spot is outside Cebu. Move the pin and try again.';
   }
+  if (text.contains('bidets_text_lengths')) {
+    return 'One of the descriptions is too short or too long.';
+  }
+  if (code == '42501' || text.contains('row-level security')) {
+    return 'You are not allowed to do that. If your session expired, sign out '
+        'and back in.';
+  }
+  return switch (code) {
+    '23502' => 'Something required is missing.',
+    '23503' => 'Your account is not fully set up. Sign out and back in.',
+    '23505' => 'That already exists.',
+    // PostgREST: no row matched a single-row request.
+    'PGRST116' => 'That bidet could not be found.',
+    _ => 'The server could not do that: $message',
+  };
 }

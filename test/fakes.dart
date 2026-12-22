@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:latlong2/latlong.dart';
 import 'package:san_bidet_cebu/data/auth_repository.dart';
 import 'package:san_bidet_cebu/data/bidet_repository.dart';
 import 'package:san_bidet_cebu/data/models/bidet.dart';
+import 'package:san_bidet_cebu/services/location_service.dart';
 
 Bidet makeBidet({
   String id = 'b1',
@@ -15,199 +17,258 @@ Bidet makeBidet({
   double rating = 0,
   int ratingCount = 0,
   BidetStatus status = BidetStatus.approved,
-}) {
-  return Bidet(
-    id: id,
-    placeName: placeName,
-    floor: floor,
-    type: type,
-    latitude: latitude,
-    longitude: longitude,
-    rating: rating,
-    ratingCount: ratingCount,
-    createdAt: DateTime(2026, 1, 1),
-    status: status,
-  );
-}
-
-class FakeBidetRepository implements BidetRepository {
-  FakeBidetRepository({List<Bidet> bidets = const []}) : _bidets = [...bidets];
-
-  final List<Bidet> _bidets;
-  final _controller = StreamController<List<Bidet>>.broadcast();
-
-  /// Set to make the next read throw, so error states can be exercised.
-  Object? failWith;
-
-  int rateCalls = 0;
-  int approveCalls = 0;
-  int deleteCalls = 0;
-  Bidet? lastAdded;
-  String? lastUploadedFileName;
-
-  void emit(List<Bidet> bidets) {
-    _bidets
-      ..clear()
-      ..addAll(bidets);
-    _controller.add(List.unmodifiable(_bidets));
-  }
-
-  void dispose() => _controller.close();
-
-  void _maybeFail() {
-    if (failWith != null) throw failWith!;
-  }
-
-  @override
-  Stream<List<Bidet>> watchApproved() async* {
-    yield _bidets
-        .where((b) => b.status == BidetStatus.approved)
-        .toList(growable: false);
-    yield* _controller.stream.map(
-      (list) => list
-          .where((b) => b.status == BidetStatus.approved)
-          .toList(growable: false),
+  AccessType accessType = AccessType.public,
+  OpeningHours hours = const OpeningHours.unknown(),
+  String? feeNote,
+  Set<Amenity> amenities = const {},
+  String? rejectionReason,
+  String? submittedBy,
+  String? submittedByUsername,
+  int confirmCount = 0,
+  DateTime? lastConfirmedAt,
+  DateTime? createdAt,
+}) =>
+    Bidet(
+      id: id,
+      placeName: placeName,
+      floor: floor,
+      type: type,
+      latitude: latitude,
+      longitude: longitude,
+      rating: rating,
+      ratingCount: ratingCount,
+      cleanlinessRating: rating,
+      pressureRating: rating,
+      accessibilityRating: rating,
+      privacyRating: rating,
+      createdAt: createdAt ?? DateTime.utc(2026, 1, 1),
+      status: status,
+      accessType: accessType,
+      hours: hours,
+      feeNote: feeNote,
+      amenities: amenities,
+      rejectionReason: rejectionReason,
+      submittedBy: submittedBy,
+      submittedByUsername: submittedByUsername,
+      confirmCount: confirmCount,
+      lastConfirmedAt: lastConfirmedAt,
     );
-  }
 
-  @override
-  Future<List<Bidet>> fetchAll() async {
-    _maybeFail();
-    return List.unmodifiable(_bidets);
-  }
+/// In-memory backend. Also drives `tool/demo.dart`.
+class FakeBidetRepository implements BidetRepository {
+  FakeBidetRepository([List<Bidet> bidets = const []]) : rows = [...bidets];
 
-  @override
-  Future<List<Bidet>> fetchPending() async {
-    _maybeFail();
-    return _bidets.where((b) => b.status == BidetStatus.pending).toList();
-  }
+  final List<Bidet> rows;
+  final _changes = StreamController<void>.broadcast();
 
-  @override
-  Future<Bidet> fetchById(String id) async {
-    _maybeFail();
-    return _bidets.firstWhere((b) => b.id == id);
-  }
+  /// Set to make every call fail, as if offline.
+  Object? failWith;
+  Object? failUploadWith;
 
-  @override
-  Future<int> countApproved() async {
-    _maybeFail();
-    return _bidets.where((b) => b.status == BidetStatus.approved).length;
-  }
-
-  @override
-  Future<Bidet> add(Bidet bidet, {String? userId}) async {
-    _maybeFail();
-    lastAdded = bidet;
-    final created = bidet.copyWith(id: 'generated-id');
-    _bidets.add(created);
-    return created;
-  }
-
-  @override
-  Future<String?> uploadImage(
-    Uint8List bytes,
-    String bidetId,
-    String fileName,
-  ) async {
-    _maybeFail();
-    lastUploadedFileName = fileName;
-    return 'https://example.test/$bidetId.jpg';
-  }
-
-  @override
-  Future<void> setImageUrl(String id, String imageUrl) async {}
-
-  /// Ratings this fake user has left, keyed by bidet id.
   final Map<String, BidetRating> myRatings = {};
-  final List<({String bidetId, ReportKind kind, String? note})> reports = [];
+  final List<BidetReport> reports = [];
+  final List<String> confirmed = [];
+  final List<String> calls = [];
   List<NearbyBidet> nearby = const [];
   String? lastRejectReason;
 
+  Future<void> _call(String name) async {
+    calls.add(name);
+    if (failWith != null) throw failWith!;
+  }
+
+  void _replace(String id, Bidet Function(Bidet) change) {
+    final i = rows.indexWhere((b) => b.id == id);
+    if (i < 0) throw const BidetFailure('That bidet could not be found.');
+    rows[i] = change(rows[i]);
+    _changes.add(null);
+  }
+
+  List<Bidet> _where(BidetStatus s) =>
+      rows.where((b) => b.status == s).toList();
+
   @override
-  Future<List<Bidet>> fetchMine(String userId) async {
-    _maybeFail();
-    return _bidets.toList();
+  Stream<List<Bidet>> watchApproved() async* {
+    if (failWith != null) throw failWith!;
+    yield _where(BidetStatus.approved);
+    yield* _changes.stream.map((_) => _where(BidetStatus.approved));
   }
 
   @override
   Future<List<Bidet>> fetchApproved() async {
-    _maybeFail();
-    return _bidets.where((b) => b.status == BidetStatus.approved).toList();
+    await _call('fetchApproved');
+    return _where(BidetStatus.approved);
+  }
+
+  @override
+  Future<List<Bidet>> fetchPending() async {
+    await _call('fetchPending');
+    return _where(BidetStatus.pending);
+  }
+
+  @override
+  Future<List<Bidet>> fetchAll() async {
+    await _call('fetchAll');
+    return [...rows];
+  }
+
+  @override
+  Future<Bidet> fetchById(String id) async {
+    await _call('fetchById');
+    return rows.firstWhere((b) => b.id == id);
+  }
+
+  @override
+  Future<List<Bidet>> fetchMine(String userId) async {
+    await _call('fetchMine');
+    return rows.where((b) => b.submittedBy == userId).toList();
+  }
+
+  @override
+  Future<List<NearbyBidet>> findNearby(double lat, double lng) async {
+    await _call('findNearby');
+    return nearby;
+  }
+
+  @override
+  Future<String> uploadPhoto(Uint8List bytes, String fileName) async {
+    await _call('uploadPhoto');
+    if (failUploadWith != null) throw failUploadWith!;
+    return 'https://example.test/$fileName';
+  }
+
+  @override
+  Future<Bidet> add(Bidet bidet, {required String? userId}) async {
+    await _call('add');
+    if (userId == null) throw const BidetFailure('Sign in to add a bidet.');
+    final created = Bidet.fromMap({
+      ...bidet.toRow(),
+      'id': 'new-${rows.length}',
+      'status': 'pending',
+      'submitted_by': userId,
+    });
+    rows.add(created);
+    return created;
+  }
+
+  @override
+  Future<Bidet> update(Bidet bidet) async {
+    await _call('update');
+    _replace(
+      bidet.id,
+      (old) => Bidet.fromMap({
+        ...old.toRow(),
+        ...bidet.toDetails(),
+        'submitted_by': old.submittedBy,
+        // As the database does for contributors.
+        'status': old.status == BidetStatus.approved ? 'approved' : 'pending',
+      }),
+    );
+    return rows.firstWhere((b) => b.id == bidet.id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    await _call('delete');
+    rows.removeWhere((b) => b.id == id);
+    _changes.add(null);
   }
 
   @override
   Future<BidetRating?> fetchMyRating(String bidetId) async {
-    _maybeFail();
+    await _call('fetchMyRating');
     return myRatings[bidetId];
   }
 
   @override
   Future<Set<String>> fetchRatedIds() async {
-    _maybeFail();
+    await _call('fetchRatedIds');
     return myRatings.keys.toSet();
   }
 
   @override
-  Future<List<NearbyBidet>> findNearby(
-    double latitude,
-    double longitude, {
-    double radiusMeters = 120,
-  }) async {
-    _maybeFail();
-    return nearby;
+  Future<void> rate(String bidetId, BidetRating rating) async {
+    await _call('rate');
+    myRatings[bidetId] = rating;
+  }
+
+  @override
+  Future<void> confirm(String bidetId) async {
+    await _call('confirm');
+    confirmed.add(bidetId);
+    _replace(
+      bidetId,
+      (b) => Bidet.fromMap({
+        ...b.toRow(),
+        'confirm_count': b.confirmCount + 1,
+        'last_confirmed_at': DateTime.now().toIso8601String(),
+      }),
+    );
   }
 
   @override
   Future<void> report(String bidetId, ReportKind kind, String? note) async {
-    _maybeFail();
-    reports.add((bidetId: bidetId, kind: kind, note: note));
-  }
-
-  @override
-  Future<Map<String, int>> fetchOpenReportCounts() async {
-    _maybeFail();
-    final counts = <String, int>{};
-    for (final r in reports) {
-      counts[r.bidetId] = (counts[r.bidetId] ?? 0) + 1;
-    }
-    return counts;
-  }
-
-  @override
-  Future<void> reject(String id, String reason) async {
-    _maybeFail();
-    lastRejectReason = reason;
-    deleteCalls++;
+    await _call('report');
+    reports.add(BidetReport(
+      id: 'r${reports.length}',
+      bidetId: bidetId,
+      kind: kind,
+      createdAt: DateTime.now(),
+      note: note,
+      reporter: 'reporter',
+    ));
   }
 
   @override
   Future<void> approve(String id) async {
-    _maybeFail();
-    approveCalls++;
+    await _call('approve');
+    _replace(id, (b) => b.copyWith(status: BidetStatus.approved));
   }
 
   @override
-  Future<void> delete(String id) async {
-    _maybeFail();
-    deleteCalls++;
+  Future<void> reject(String id, String reason) async {
+    await _call('reject');
+    lastRejectReason = reason;
+    _replace(
+      id,
+      (b) => b.copyWith(status: BidetStatus.rejected, rejectionReason: reason),
+    );
   }
 
   @override
-  Future<void> rate(String bidetId, BidetRating rating) async {
-    _maybeFail();
-    rateCalls++;
-    myRatings[bidetId] = rating;
+  Future<List<BidetReport>> fetchOpenReports() async {
+    await _call('fetchOpenReports');
+    return [...reports];
+  }
+
+  @override
+  Future<void> resolveReports(String bidetId) async {
+    await _call('resolveReports');
+    reports.removeWhere((r) => r.bidetId == bidetId);
   }
 }
 
 class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository({AppUser? user}) : _user = user;
 
-  AppUser? _user;
-  final _controller = StreamController<AppUser?>.broadcast();
+  static const member = AppUser(id: 'u1', email: 'a@b.com', username: 'tester');
+  static const moderator =
+      AppUser(id: 'm1', email: 'm@b.com', username: 'mod', isAdmin: true);
 
-  /// Set to make the next sign-in fail.
+  AppUser? _user;
+  final _changes = StreamController<AppUser?>.broadcast();
+
+  /// Who a successful sign-in produces.
+  AppUser signsInAs = member;
   AuthFailure? failure;
+  SignUpOutcome signUpOutcome = SignUpOutcome.signedIn;
+  String? resetSentTo;
+  String? newPassword;
+
+  void _set(AppUser? user) {
+    _user = user;
+    _changes.add(user);
+  }
 
   @override
   AppUser? get currentUser => _user;
@@ -215,37 +276,56 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Stream<AppUser?> watchUser() async* {
     yield _user;
-    yield* _controller.stream;
+    yield* _changes.stream;
   }
 
   @override
   Future<AppUser> signIn(String email, String password) async {
     if (failure != null) throw failure!;
-    _user = AppUser(id: 'u1', email: email, username: 'tester');
-    _controller.add(_user);
-    return _user!;
+    // As in production, the stream reports it slightly later.
+    Timer.run(() => _set(signsInAs));
+    return signsInAs;
   }
 
   @override
-  Future<AppUser> signUp(
+  Future<SignUpOutcome> signUp(
     String email,
     String password, {
     required String username,
   }) async {
     if (failure != null) throw failure!;
-    _user = AppUser(id: 'u1', email: email, username: username);
-    _controller.add(_user);
-    return _user!;
+    if (signUpOutcome == SignUpOutcome.signedIn) {
+      Timer.run(() => _set(signsInAs));
+    }
+    return signUpOutcome;
   }
 
   @override
-  Future<void> signOut() async {
-    _user = null;
-    _controller.add(null);
-  }
+  Future<void> sendPasswordReset(String email) async => resetSentTo = email;
 
   @override
-  Future<AppUser?> refresh() async => _user;
+  Future<void> updatePassword(String password) async => newPassword = password;
 
-  void dispose() => _controller.close();
+  @override
+  Future<void> signOut() async => _set(null);
+}
+
+class FakeLocationService implements LocationService {
+  FakeLocationService({this.point, this.error, this.granted = false});
+
+  LatLng? point;
+  LocationError? error;
+  bool granted;
+  int requests = 0;
+
+  @override
+  Future<bool> isGranted() async => granted;
+
+  @override
+  Future<LocationResult> locate() async {
+    requests++;
+    return point == null
+        ? (point: null, error: error ?? LocationError.denied)
+        : (point: point, error: null);
+  }
 }

@@ -46,7 +46,7 @@ void main() {
       ]);
       final lines = const LineSplitter().convert(csv);
 
-      expect(lines.first, startsWith('id,place_name,floor,type'));
+      expect(lines.first, allOf(startsWith('id,place_name,floor,type'), endsWith('latitude,longitude,wkt')));
       expect(lines, hasLength(3));
     });
 
@@ -64,5 +64,29 @@ void main() {
       final csv = service.buildCsv([makeBidet()]);
       expect(csv, contains('POINT (123.8854 10.3157)'));
     });
+  });
+
+  test('CSV defuses spreadsheet formulas but leaves numbers alone', () {
+    final csv = service.buildCsv([makeBidet(placeName: '=HYPERLINK("x")')]);
+    expect(csv, contains("'=HYPERLINK"));
+    expect(csv, contains(',10.3157,123.8854,'));
+  });
+
+  test('KML escapes names and writes lon,lat', () {
+    final kml = service.buildKml([makeBidet(placeName: 'A & <B>')]);
+    expect(kml, contains('<name>A &amp; &lt;B&gt;</name>'));
+    expect(kml, contains('<coordinates>123.8854,10.3157</coordinates>'));
+  });
+
+  test('every format carries hours and amenities', () {
+    final b = makeBidet(
+      hours: const OpeningHours.daily(600, 1260),
+      amenities: {Amenity.stepFree},
+    );
+    for (final format in GisFormat.values) {
+      final out = service.build([b], format);
+      expect(out, contains('10:00'), reason: format.label);
+      expect(out, contains('step_free'), reason: format.label);
+    }
   });
 }

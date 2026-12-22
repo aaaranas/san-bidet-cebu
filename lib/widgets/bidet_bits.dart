@@ -1,0 +1,303 @@
+import 'package:cached_network_image/cached_network_image.dart';
+
+import '../core/app_scope.dart';
+import '../core/ui.dart';
+import '../data/models/bidet.dart';
+import '../domain/bidet_query.dart';
+import '../domain/geo.dart';
+import '../services/place_actions.dart';
+import 'common.dart';
+
+/// Coloured tile with the icon for a bidet type.
+class TypeBadge extends StatelessWidget {
+  const TypeBadge(this.type, {super.key, this.size = 44});
+
+  final BidetType type;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.palette.forType(type);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(Radii.sm),
+      ),
+      child: Icon(iconForType(type), color: color, size: size * 0.5),
+    );
+  }
+}
+
+/// Icon and words together, so nothing is conveyed by colour alone.
+class Fact extends StatelessWidget {
+  const Fact(this.icon, this.text, {super.key, this.color, this.strong = false});
+
+  final IconData icon;
+  final String text;
+  final Color? color;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: color ?? context.colors.onSurfaceVariant),
+          const SizedBox(width: Insets.xs),
+          Flexible(
+            child: Text(
+              text,
+              style: context.texts.bodySmall?.copyWith(
+                color: color,
+                fontWeight: strong ? FontWeight.w700 : null,
+              ),
+            ),
+          ),
+        ],
+      );
+}
+
+class OpenFact extends StatelessWidget {
+  const OpenFact(this.hours, {super.key});
+
+  final OpeningHours hours;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final (icon, color) = switch (hours.stateAt(now)) {
+      OpenState.open => (Icons.schedule, context.palette.positive),
+      OpenState.closingSoon => (Icons.timelapse, context.palette.caution),
+      OpenState.closed => (Icons.do_not_disturb_on_outlined, context.colors.error),
+      OpenState.unknown => (Icons.help_outline, null),
+    };
+    return Fact(icon, hours.describe(now), color: color, strong: color != null);
+  }
+}
+
+class RatingFact extends StatelessWidget {
+  const RatingFact(this.bidet, {super.key});
+
+  final Bidet bidet;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!bidet.isRated) return const Fact(Icons.star_outline_rounded, 'Not rated');
+    final score = bidet.rating.toStringAsFixed(1);
+    return Semantics(
+      label: 'Rated $score of 5 by ${bidet.ratingCount}',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.star_rounded, size: 17, color: context.palette.star),
+          const SizedBox(width: 3),
+          Text(
+            score,
+            style: context.texts.bodySmall?.copyWith(
+              color: context.colors.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(' (${bidet.ratingCount})', style: context.texts.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+/// One bidet in a list. Read out as a single sentence.
+class BidetTile extends StatelessWidget {
+  const BidetTile({
+    super.key,
+    required this.bidet,
+    required this.onTap,
+    this.meters,
+    this.selected = false,
+    this.trailing,
+  });
+
+  final Bidet bidet;
+  final double? meters;
+  final VoidCallback onTap;
+  final bool selected;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: selected ? context.colors.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(Radii.md),
+        child: Row(
+          children: [
+            Expanded(
+              // Around the InkWell, so the tap action and the text end up on
+              // one labelled node.
+              child: MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  selected: selected,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(Radii.md),
+                    onTap: onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.all(Insets.md),
+                      child: _content(context),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (trailing != null) trailing!,
+          ],
+        ),
+      );
+
+  Widget _content(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TypeBadge(bidet.type),
+          const SizedBox(width: Insets.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  bidet.placeName,
+                  style: context.texts.titleSmall,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (bidet.floor.isNotEmpty)
+                  Text(
+                    bidet.floor,
+                    style: context.texts.bodySmall,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                const SizedBox(height: Insets.xs),
+                Wrap(
+                  spacing: Insets.md,
+                  runSpacing: 2,
+                  children: [
+                    RatingFact(bidet),
+                    OpenFact(bidet.hours),
+                    if (!bidet.isFree)
+                      Fact(Icons.payments_outlined, bidet.feeLabel),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (meters != null) ...[
+            const SizedBox(width: Insets.sm),
+            Text(
+              Geo.formatDistance(meters!),
+              style: context.texts.labelMedium,
+            ),
+          ],
+        ],
+      );
+}
+
+class SaveButton extends StatelessWidget {
+  const SaveButton(this.bidet, {super.key});
+
+  final Bidet bidet;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: context.saved,
+        builder: (context, _) {
+          final saved = context.saved.contains(bidet.id);
+          return IconButton(
+            tooltip: saved ? 'Remove from saved' : 'Save',
+            isSelected: saved,
+            icon: const Icon(Icons.bookmark_outline),
+            selectedIcon: const Icon(Icons.bookmark),
+            onPressed: () {
+              final now = context.saved.toggle(bidet.id);
+              toast(context, now ? 'Saved on this device.' : 'Removed from saved.');
+            },
+          );
+        },
+      );
+}
+
+class ShareButton extends StatelessWidget {
+  const ShareButton(this.bidet, {super.key});
+
+  final Bidet bidet;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: 'Share',
+        icon: const Icon(Icons.share_outlined),
+        onPressed: () async {
+          final copied = await const PlaceActions().share(bidet);
+          if (copied && context.mounted) toast(context, 'Link copied.');
+        },
+      );
+}
+
+class DirectionsButton extends StatelessWidget {
+  const DirectionsButton(this.bidet, {super.key});
+
+  final Bidet bidet;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+        icon: const Icon(Icons.directions_walk),
+        label: const Text('Directions'),
+        onPressed: () async {
+          final ok = await const PlaceActions().openDirections(bidet);
+          if (!ok && context.mounted) {
+            toast(context, 'Could not open a maps app on this device.');
+          }
+        },
+      );
+}
+
+class BidetPhoto extends StatelessWidget {
+  const BidetPhoto(this.bidet, {super.key, this.height = 220});
+
+  final Bidet bidet;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget frame(Widget child) => Container(
+          height: height,
+          color: c.surfaceContainer,
+          alignment: Alignment.center,
+          child: child,
+        );
+    return Semantics(
+      image: true,
+      label: 'Photo of the bidet at ${bidet.placeName}',
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Radii.md),
+        child: CachedNetworkImage(
+          imageUrl: bidet.imageUrl!,
+          height: height,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          placeholder: (_, __) => frame(const SizedBox.shrink()),
+          errorWidget: (_, __, ___) => frame(
+            Text('Photo unavailable', style: context.texts.bodySmall),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bidets with their distance from the user, if known.
+List<Result> withDistance(BuildContext context, Iterable<Bidet> bidets) {
+  final here = context.location.point;
+  return [
+    for (final b in bidets)
+      (bidet: b, meters: here == null ? null : Geo.metersBetween(here, b.point)),
+  ];
+}

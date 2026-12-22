@@ -1,70 +1,57 @@
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
-/// Why a location request failed, so the UI can say something specific
-/// instead of a flat "Could not get location."
-enum LocationError { serviceDisabled, denied, deniedForever, failed }
+/// Why a location request failed, so the message can say what to do about it.
+enum LocationError {
+  serviceDisabled('Location is turned off on this device. Turn it on and try '
+      'again.'),
+  denied('Allow location access to see what is closest to you.'),
+  blocked('Location is blocked for this app. You can allow it in your device '
+      'or browser settings.'),
+  failed('Could not find your location. Try again in a moment.');
 
-class LocationResult {
-  final Position? position;
-  final LocationError? error;
-
-  const LocationResult.success(Position this.position) : error = null;
-  const LocationResult.failure(LocationError this.error) : position = null;
-
-  bool get ok => position != null;
-
-  String get message => switch (error) {
-        LocationError.serviceDisabled =>
-          'Location services are turned off. Enable them and try again.',
-        LocationError.denied =>
-          'Location permission is needed to place a bidet on the map.',
-        LocationError.deniedForever =>
-          'Location is blocked for this app. Enable it in your settings.',
-        _ => 'Could not get your location. Please try again.',
-      };
+  const LocationError(this.message);
+  final String message;
 }
+
+typedef LocationResult = ({LatLng? point, LocationError? error});
 
 class LocationService {
   const LocationService();
 
-  Future<LocationResult> getCurrentPosition() async {
+  /// True when a fix can be had without showing a permission prompt.
+  Future<bool> isGranted() async {
+    try {
+      final p = await Geolocator.checkPermission();
+      return p == LocationPermission.always || p == LocationPermission.whileInUse;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<LocationResult> locate() async {
+    LocationResult fail(LocationError e) => (point: null, error: e);
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        return const LocationResult.failure(LocationError.serviceDisabled);
+        return fail(LocationError.serviceDisabled);
       }
-
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.denied) {
-        return const LocationResult.failure(LocationError.denied);
+        return fail(LocationError.denied);
       }
       if (permission == LocationPermission.deniedForever) {
-        return const LocationResult.failure(LocationError.deniedForever);
+        return fail(LocationError.blocked);
       }
-
-      final position = await Geolocator.getCurrentPosition(
+      final p = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
         timeLimit: const Duration(seconds: 15),
       );
-      return LocationResult.success(position);
+      return (point: LatLng(p.latitude, p.longitude), error: null);
     } catch (_) {
-      return const LocationResult.failure(LocationError.failed);
+      return fail(LocationError.failed);
     }
-  }
-
-  double distanceBetween(LatLng a, LatLng b) => Geolocator.distanceBetween(
-        a.latitude,
-        a.longitude,
-        b.latitude,
-        b.longitude,
-      );
-
-  String formatDistance(double meters) {
-    if (meters < 1000) return '${meters.round()}m';
-    if (meters < 10000) return '${(meters / 1000).toStringAsFixed(1)}km';
-    return '${(meters / 1000).round()}km';
   }
 }

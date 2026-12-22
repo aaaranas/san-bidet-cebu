@@ -1,23 +1,26 @@
 import 'package:flutter/foundation.dart';
+import 'package:latlong2/latlong.dart';
+
+import 'opening_hours.dart';
+
+export 'opening_hours.dart';
 
 enum BidetType {
-  sprayHose('spray_hose', 'Spray hose'),
-  bidetSeat('bidet_seat', 'Bidet seat'),
-  tabo('tabo', 'Tabo');
+  sprayHose('spray_hose', 'Spray hose', 'Handheld sprayer beside the toilet'),
+  bidetSeat('bidet_seat', 'Bidet seat', 'Built into the seat or bowl'),
+  tabo('tabo', 'Tabo', 'Water with a dipper');
 
-  const BidetType(this.id, this.label);
+  const BidetType(this.id, this.label, this.hint);
 
   final String id;
   final String label;
+  final String hint;
 
-  static BidetType fromId(String? id) => BidetType.values.firstWhere(
-        (t) => t.id == id,
-        orElse: () => BidetType.sprayHose,
-      );
+  static BidetType fromId(String? id) =>
+      values.firstWhere((t) => t.id == id, orElse: () => sprayHose);
 }
 
-/// Who can actually walk in. "3rd floor, near the cinemas" does not answer
-/// this, and it is usually the deciding factor before walking there.
+/// Who can actually walk in.
 enum AccessType {
   public('public', 'Open to anyone'),
   customer('customer', 'Customers only'),
@@ -28,10 +31,23 @@ enum AccessType {
   final String id;
   final String label;
 
-  static AccessType fromId(String? id) => AccessType.values.firstWhere(
-        (a) => a.id == id,
-        orElse: () => AccessType.public,
-      );
+  static AccessType fromId(String? id) =>
+      values.firstWhere((a) => a.id == id, orElse: () => public);
+}
+
+/// Ids must match the `bidets_amenities_known` constraint (migration 0004).
+enum Amenity {
+  stepFree('step_free', 'Step-free access'),
+  soap('soap', 'Soap'),
+  tissue('tissue', 'Tissue'),
+  lock('lock', 'Door locks'),
+  babyChange('baby_change', 'Baby changing'),
+  shower('shower', 'Shower');
+
+  const Amenity(this.id, this.label);
+
+  final String id;
+  final String label;
 }
 
 enum BidetStatus {
@@ -43,46 +59,14 @@ enum BidetStatus {
 
   final String id;
 
-  static BidetStatus fromId(String? id) => BidetStatus.values.firstWhere(
-        (s) => s.id == id,
-        orElse: () => BidetStatus.pending,
-      );
+  static BidetStatus fromId(String? id) =>
+      values.firstWhere((s) => s.id == id, orElse: () => pending);
 }
 
-/// A single mapped bidet.
-///
-/// Value equality matters here: the map screen diffs snapshots to decide
-/// whether to rebuild, and the old `Stream.distinct()` silently never
-/// de-duplicated because the previous model relied on identity.
+/// A single mapped bidet. Compared by value, so an unchanged realtime snapshot
+/// does not rebuild the map.
 @immutable
 class Bidet {
-  final String id;
-  final String placeName;
-  final String floor;
-  final BidetType type;
-  final double latitude;
-  final double longitude;
-  final double rating;
-  final int ratingCount;
-  final DateTime createdAt;
-  final BidetStatus status;
-  final String? imageUrl;
-  final double cleanlinessRating;
-  final double pressureRating;
-  final double accessibilityRating;
-  final double privacyRating;
-
-  final AccessType accessType;
-  final String? hoursNote;
-  final String? feeNote;
-
-  /// Set when a moderator rejects the submission, so the contributor learns
-  /// why instead of watching the row disappear.
-  final String? rejectionReason;
-
-  /// Username of whoever submitted it, embedded from `profiles`.
-  final String? submittedByUsername;
-
   const Bidet({
     required this.id,
     required this.placeName,
@@ -90,178 +74,214 @@ class Bidet {
     required this.type,
     required this.latitude,
     required this.longitude,
-    this.rating = 0,
-    this.ratingCount = 0,
     required this.createdAt,
     this.status = BidetStatus.pending,
-    this.imageUrl,
+    this.rating = 0,
+    this.ratingCount = 0,
     this.cleanlinessRating = 0,
     this.pressureRating = 0,
     this.accessibilityRating = 0,
     this.privacyRating = 0,
+    this.imageUrl,
     this.accessType = AccessType.public,
+    this.hours = const OpeningHours.unknown(),
     this.hoursNote,
     this.feeNote,
+    this.amenities = const {},
+    this.confirmCount = 0,
+    this.lastConfirmedAt,
     this.rejectionReason,
+    this.submittedBy,
     this.submittedByUsername,
   });
 
-  String get typeLabel => type.label;
+  final String id;
+  final String placeName;
 
-  factory Bidet.fromMap(Map<String, dynamic> data) {
-    double toDouble(Object? v) => (v as num?)?.toDouble() ?? 0.0;
+  /// Where it is inside the building.
+  final String floor;
+  final BidetType type;
+  final double latitude;
+  final double longitude;
+  final DateTime createdAt;
+  final BidetStatus status;
+
+  final double rating;
+  final int ratingCount;
+  final double cleanlinessRating;
+  final double pressureRating;
+  final double accessibilityRating;
+  final double privacyRating;
+
+  final String? imageUrl;
+  final AccessType accessType;
+  final OpeningHours hours;
+  final String? hoursNote;
+  final String? feeNote;
+  final Set<Amenity> amenities;
+
+  /// How many people have said it is still there, and when one last did.
+  final int confirmCount;
+  final DateTime? lastConfirmedAt;
+
+  /// Why a moderator turned it down, shown to the contributor.
+  final String? rejectionReason;
+  final String? submittedBy;
+  final String? submittedByUsername;
+
+  LatLng get point => LatLng(latitude, longitude);
+  bool get isRated => ratingCount > 0;
+
+  bool get isFree {
+    final fee = feeNote?.trim().toLowerCase() ?? '';
+    return const {'', 'free', 'none', 'no', '0', 'n/a'}.contains(fee);
+  }
+
+  String get feeLabel => isFree ? 'Free' : feeNote!.trim();
+
+  factory Bidet.fromMap(Map<String, dynamic> row) {
+    double number(String key) => (row[key] as num?)?.toDouble() ?? 0;
+    final amenityIds = (row['amenities'] as List?)?.toSet() ?? const {};
 
     return Bidet(
-      id: data['id']?.toString() ?? '',
-      placeName: data['place_name'] as String? ?? '',
-      floor: data['floor'] as String? ?? '',
-      type: BidetType.fromId(data['type'] as String?),
-      latitude: toDouble(data['latitude']),
-      longitude: toDouble(data['longitude']),
-      rating: toDouble(data['rating']),
-      ratingCount: (data['rating_count'] as num?)?.toInt() ?? 0,
-      createdAt: DateTime.tryParse(data['created_at']?.toString() ?? '') ??
+      id: row['id']?.toString() ?? '',
+      placeName: row['place_name'] as String? ?? '',
+      floor: row['floor'] as String? ?? '',
+      type: BidetType.fromId(row['type'] as String?),
+      latitude: number('latitude'),
+      longitude: number('longitude'),
+      createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '') ??
           DateTime.now(),
-      status: BidetStatus.fromId(data['status'] as String?),
-      imageUrl: data['image_url'] as String?,
-      cleanlinessRating: toDouble(data['cleanliness_rating']),
-      pressureRating: toDouble(data['pressure_rating']),
-      accessibilityRating: toDouble(data['accessibility_rating']),
-      privacyRating: toDouble(data['privacy_rating']),
-      accessType: AccessType.fromId(data['access_type'] as String?),
-      hoursNote: data['hours_note'] as String?,
-      feeNote: data['fee_note'] as String?,
-      rejectionReason: data['rejection_reason'] as String?,
-      // PostgREST embeds the related profile as a nested object when the
-      // query asks for it; absent on plain selects.
-      submittedByUsername: switch (data['profiles']) {
+      status: BidetStatus.fromId(row['status'] as String?),
+      rating: number('rating'),
+      ratingCount: (row['rating_count'] as num?)?.toInt() ?? 0,
+      cleanlinessRating: number('cleanliness_rating'),
+      pressureRating: number('pressure_rating'),
+      accessibilityRating: number('accessibility_rating'),
+      privacyRating: number('privacy_rating'),
+      imageUrl: row['image_url'] as String?,
+      accessType: AccessType.fromId(row['access_type'] as String?),
+      hours: OpeningHours.fromMap(row),
+      hoursNote: row['hours_note'] as String?,
+      feeNote: row['fee_note'] as String?,
+      amenities: {
+        for (final a in Amenity.values)
+          if (amenityIds.contains(a.id)) a,
+      },
+      confirmCount: (row['confirm_count'] as num?)?.toInt() ?? 0,
+      lastConfirmedAt:
+          DateTime.tryParse(row['last_confirmed_at']?.toString() ?? ''),
+      rejectionReason: row['rejection_reason'] as String?,
+      submittedBy: row['submitted_by'] as String?,
+      // PostgREST nests the related profile when the query asks for it.
+      submittedByUsername: switch (row['profiles']) {
         {'username': final String u} => u,
         _ => null,
       },
     );
   }
 
-  /// Insert payload. Server-managed columns (id, created_at, ratings) are
-  /// deliberately omitted so the database owns them.
-  Map<String, dynamic> toInsert({String? userId}) => {
+  /// The columns a person may edit. Nulls are included so that clearing a
+  /// field on an existing listing really clears it.
+  Map<String, dynamic> toDetails() => {
         'place_name': placeName,
         'floor': floor,
         'type': type.id,
         'latitude': latitude,
         'longitude': longitude,
-        'status': status.id,
         'access_type': accessType.id,
-        if (hoursNote != null && hoursNote!.isNotEmpty) 'hours_note': hoursNote,
-        if (feeNote != null && feeNote!.isNotEmpty) 'fee_note': feeNote,
-        if (imageUrl != null) 'image_url': imageUrl,
-        // Column is `submitted_by`, not `user_id` — it predates this refactor.
-        if (userId != null) 'submitted_by': userId,
+        ...hours.toMap(),
+        'hours_note': _orNull(hoursNote),
+        'fee_note': _orNull(feeNote),
+        'amenities': [for (final a in amenities) a.id],
+        'image_url': imageUrl,
       };
+
+  /// Insert payload. Columns the server owns (ratings, timestamps) are left
+  /// out; the database ignores them from contributors anyway.
+  Map<String, dynamic> toInsert({required String userId}) => {
+        ...toDetails()
+          ..removeWhere((_, v) => v == null || v == false || v is List && v.isEmpty),
+        'status': BidetStatus.pending.id,
+        'submitted_by': userId,
+      };
+
+  /// Full row in the server's own shape, for the offline copy.
+  Map<String, dynamic> toRow() => {
+        ...toDetails(),
+        'id': id,
+        'created_at': createdAt.toIso8601String(),
+        'status': status.id,
+        'rating': rating,
+        'rating_count': ratingCount,
+        'cleanliness_rating': cleanlinessRating,
+        'pressure_rating': pressureRating,
+        'accessibility_rating': accessibilityRating,
+        'privacy_rating': privacyRating,
+        'confirm_count': confirmCount,
+        'last_confirmed_at': lastConfirmedAt?.toIso8601String(),
+      };
+
+  static String? _orNull(String? s) =>
+      s == null || s.trim().isEmpty ? null : s.trim();
 
   Bidet copyWith({
     String? id,
-    String? placeName,
-    String? floor,
-    BidetType? type,
-    double? latitude,
-    double? longitude,
-    double? rating,
-    int? ratingCount,
-    DateTime? createdAt,
     BidetStatus? status,
     String? imageUrl,
-    double? cleanlinessRating,
-    double? pressureRating,
-    double? accessibilityRating,
-    double? privacyRating,
-    AccessType? accessType,
-    String? hoursNote,
-    String? feeNote,
     String? rejectionReason,
-    String? submittedByUsername,
-  }) {
-    return Bidet(
-      id: id ?? this.id,
-      placeName: placeName ?? this.placeName,
-      floor: floor ?? this.floor,
-      type: type ?? this.type,
-      latitude: latitude ?? this.latitude,
-      longitude: longitude ?? this.longitude,
-      rating: rating ?? this.rating,
-      ratingCount: ratingCount ?? this.ratingCount,
-      createdAt: createdAt ?? this.createdAt,
-      status: status ?? this.status,
-      imageUrl: imageUrl ?? this.imageUrl,
-      cleanlinessRating: cleanlinessRating ?? this.cleanlinessRating,
-      pressureRating: pressureRating ?? this.pressureRating,
-      accessibilityRating: accessibilityRating ?? this.accessibilityRating,
-      privacyRating: privacyRating ?? this.privacyRating,
-      accessType: accessType ?? this.accessType,
-      hoursNote: hoursNote ?? this.hoursNote,
-      feeNote: feeNote ?? this.feeNote,
-      rejectionReason: rejectionReason ?? this.rejectionReason,
-      submittedByUsername: submittedByUsername ?? this.submittedByUsername,
-    );
-  }
+  }) =>
+      Bidet(
+        id: id ?? this.id,
+        placeName: placeName,
+        floor: floor,
+        type: type,
+        latitude: latitude,
+        longitude: longitude,
+        createdAt: createdAt,
+        status: status ?? this.status,
+        rating: rating,
+        ratingCount: ratingCount,
+        cleanlinessRating: cleanlinessRating,
+        pressureRating: pressureRating,
+        accessibilityRating: accessibilityRating,
+        privacyRating: privacyRating,
+        imageUrl: imageUrl ?? this.imageUrl,
+        accessType: accessType,
+        hours: hours,
+        hoursNote: hoursNote,
+        feeNote: feeNote,
+        amenities: amenities,
+        confirmCount: confirmCount,
+        lastConfirmedAt: lastConfirmedAt,
+        rejectionReason: rejectionReason ?? this.rejectionReason,
+        submittedBy: submittedBy,
+        submittedByUsername: submittedByUsername,
+      );
+
+  List<Object?> get _props => [
+        id, placeName, floor, type, latitude, longitude, createdAt, status, //
+        rating, ratingCount, cleanlinessRating, pressureRating,
+        accessibilityRating, privacyRating, imageUrl, accessType, hours,
+        hoursNote, feeNote, confirmCount, lastConfirmedAt, rejectionReason,
+        submittedBy, submittedByUsername,
+      ];
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is Bidet &&
-          other.id == id &&
-          other.placeName == placeName &&
-          other.floor == floor &&
-          other.type == type &&
-          other.latitude == latitude &&
-          other.longitude == longitude &&
-          other.rating == rating &&
-          other.ratingCount == ratingCount &&
-          other.createdAt == createdAt &&
-          other.status == status &&
-          other.imageUrl == imageUrl &&
-          other.cleanlinessRating == cleanlinessRating &&
-          other.pressureRating == pressureRating &&
-          other.accessibilityRating == accessibilityRating &&
-          other.privacyRating == privacyRating &&
-          other.accessType == accessType &&
-          other.hoursNote == hoursNote &&
-          other.feeNote == feeNote &&
-          other.rejectionReason == rejectionReason &&
-          other.submittedByUsername == submittedByUsername;
+          listEquals(other._props, _props) &&
+          setEquals(other.amenities, amenities);
 
   @override
-  int get hashCode => Object.hash(
-        id,
-        placeName,
-        floor,
-        type,
-        latitude,
-        longitude,
-        rating,
-        ratingCount,
-        createdAt,
-        status,
-        imageUrl,
-        cleanlinessRating,
-        pressureRating,
-        accessibilityRating,
-        privacyRating,
-        accessType,
-        hoursNote,
-        feeNote,
-        rejectionReason,
-        submittedByUsername,
-      );
+  int get hashCode =>
+      Object.hash(Object.hashAll(_props), Object.hashAllUnordered(amenities));
 }
 
-/// One user's scores for a bidet, before averaging.
+/// One person's scores for a bidet, before averaging.
 @immutable
 class BidetRating {
-  final double cleanliness;
-  final double pressure;
-  final double accessibility;
-  final double privacy;
-
   const BidetRating({
     required this.cleanliness,
     required this.pressure,
@@ -269,16 +289,15 @@ class BidetRating {
     required this.privacy,
   });
 
-  double get overall =>
-      (cleanliness + pressure + accessibility + privacy) / 4;
+  final double cleanliness;
+  final double pressure;
+  final double accessibility;
+  final double privacy;
 
-  bool get isComplete =>
-      cleanliness > 0 && pressure > 0 && accessibility > 0 && privacy > 0;
+  double get overall => (cleanliness + pressure + accessibility + privacy) / 4;
 
-  /// Reads a row back out of `bidet_ratings`, so the rating sheet can open
-  /// pre-filled with what this user said last time instead of blank.
-  factory BidetRating.fromMap(Map<String, dynamic> data) {
-    double v(String k) => (data[k] as num?)?.toDouble() ?? 0;
+  factory BidetRating.fromMap(Map<String, dynamic> row) {
+    double v(String k) => (row[k] as num?)?.toDouble() ?? 0;
     return BidetRating(
       cleanliness: v('cleanliness'),
       pressure: v('pressure'),
@@ -288,16 +307,12 @@ class BidetRating {
   }
 }
 
-/// A problem someone reported with a listing. The app catalogues physical
-/// things that close and break, so this is how the data stays true.
+/// How the map corrects itself: the app catalogues physical things that close
+/// and break.
 enum ReportKind {
-  gone('gone', 'It is gone', 'The bidet or the whole restroom no longer exists'),
+  gone('gone', 'It is gone', 'The bidet or restroom no longer exists'),
   broken('broken', 'It is broken', 'There, but not usable right now'),
-  inaccurate(
-    'inaccurate',
-    'Details are wrong',
-    'Wrong floor, wrong type, wrong place name',
-  ),
+  inaccurate('inaccurate', 'Details are wrong', 'Wrong floor, type or name'),
   duplicate('duplicate', 'Already listed', 'The same bidet appears twice'),
   other('other', 'Something else', 'Tell us what is off');
 
@@ -307,31 +322,64 @@ enum ReportKind {
   final String label;
   final String hint;
 
-  static ReportKind fromId(String? id) => ReportKind.values.firstWhere(
-        (r) => r.id == id,
-        orElse: () => ReportKind.other,
+  static ReportKind fromId(String? id) =>
+      values.firstWhere((r) => r.id == id, orElse: () => other);
+}
+
+@immutable
+class BidetReport {
+  const BidetReport({
+    required this.id,
+    required this.bidetId,
+    required this.kind,
+    required this.createdAt,
+    this.note,
+    this.reporter,
+  });
+
+  final String id;
+  final String bidetId;
+  final ReportKind kind;
+  final DateTime createdAt;
+  final String? note;
+  final String? reporter;
+
+  factory BidetReport.fromMap(Map<String, dynamic> row) => BidetReport(
+        id: row['id'].toString(),
+        bidetId: row['bidet_id'].toString(),
+        kind: ReportKind.fromId(row['kind'] as String?),
+        createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '') ??
+            DateTime.now(),
+        note: row['note'] as String?,
+        reporter: switch (row['profiles']) {
+          {'username': final String u} => u,
+          _ => null,
+        },
       );
 }
 
-/// A candidate duplicate found near a proposed location.
+/// A possible duplicate near a proposed location.
 @immutable
 class NearbyBidet {
-  final String id;
-  final String placeName;
-  final String floor;
-  final double distanceMeters;
-
   const NearbyBidet({
     required this.id,
     required this.placeName,
     required this.floor,
     required this.distanceMeters,
+    this.isPending = false,
   });
 
-  factory NearbyBidet.fromMap(Map<String, dynamic> data) => NearbyBidet(
-        id: data['id']?.toString() ?? '',
-        placeName: data['place_name'] as String? ?? '',
-        floor: data['floor'] as String? ?? '',
-        distanceMeters: (data['distance_m'] as num?)?.toDouble() ?? 0,
+  final String id;
+  final String placeName;
+  final String floor;
+  final double distanceMeters;
+  final bool isPending;
+
+  factory NearbyBidet.fromMap(Map<String, dynamic> row) => NearbyBidet(
+        id: row['id']?.toString() ?? '',
+        placeName: row['place_name'] as String? ?? '',
+        floor: row['floor'] as String? ?? '',
+        distanceMeters: (row['distance_m'] as num?)?.toDouble() ?? 0,
+        isPending: row['status'] == BidetStatus.pending.id,
       );
 }

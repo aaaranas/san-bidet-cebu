@@ -1,0 +1,322 @@
+import 'package:go_router/go_router.dart';
+
+import '../../core/app_scope.dart';
+import '../../core/router.dart';
+import '../../core/ui.dart';
+import '../../data/auth_repository.dart';
+import '../../data/bidet_repository.dart';
+import '../../data/models/bidet.dart';
+import '../../widgets/bidet_bits.dart';
+import '../../widgets/common.dart';
+
+/// The user's own page: what they have added and where each one stands.
+class AccountScreen extends StatelessWidget {
+  const AccountScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('You')),
+        body: ListenableBuilder(
+          listenable: context.session,
+          builder: (context, _) {
+            final session = context.session;
+            if (!session.isReady) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final user = session.user;
+            return user == null
+                ? const _SignedOut()
+                // Keyed so that switching accounts starts afresh.
+                : _Contributions(key: ValueKey(user.id), user: user);
+          },
+        ),
+      );
+}
+
+class _SignedOut extends StatelessWidget {
+  const _SignedOut();
+
+  @override
+  Widget build(BuildContext context) => EmptyState(
+        icon: Icons.volunteer_activism_outlined,
+        title: 'Help map Cebu',
+        message: 'You can browse, save and get directions without an account. '
+            'Sign in to add bidets, rate them and confirm they still work.',
+        action: Column(
+          children: [
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => context.push(Routes.signup),
+                child: const Text('Create an account'),
+              ),
+            ),
+            const SizedBox(height: Insets.sm),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () => context.push(Routes.login),
+                child: const Text('Sign in'),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _Contributions extends StatefulWidget {
+  const _Contributions({super.key, required this.user});
+
+  final AppUser user;
+
+  @override
+  State<_Contributions> createState() => _ContributionsState();
+}
+
+class _ContributionsState extends State<_Contributions> {
+  List<Bidet>? _mine;
+  int _rated = 0;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final repo = context.repo;
+    try {
+      final (mine, rated) = await (
+        repo.fetchMine(widget.user.id),
+        repo.fetchRatedIds(),
+      ).wait;
+      if (!mounted) return;
+      setState(() {
+        _mine = mine;
+        _rated = rated.length;
+        _failed = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  /// Opens a page and picks up whatever changed there.
+  Future<void> _open(String route) async {
+    await context.push(route);
+    if (mounted) await _load();
+  }
+
+  Future<void> _withdraw(Bidet bidet) async {
+    final yes = await confirmDialog(
+      context,
+      title: 'Remove this submission?',
+      message: '"${bidet.placeName}" will be deleted. This cannot be undone.',
+      confirm: 'Remove',
+      danger: true,
+    );
+    if (!yes || !mounted) return;
+    try {
+      await context.repo.delete(bidet.id);
+      if (mounted) toast(context, 'Submission removed.');
+    } catch (e) {
+      if (mounted) {
+        toast(context, e is BidetFailure ? e.message : 'Could not remove it.');
+      }
+    }
+    if (mounted) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = _mine;
+    final live =
+        mine?.where((b) => b.status == BidetStatus.approved).length ?? 0;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(Insets.lg),
+        children: [
+          ContentColumn(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: CircleAvatar(
+                        radius: 28,
+                        backgroundColor: context.colors.primaryContainer,
+                        foregroundColor: context.colors.onPrimaryContainer,
+                        child: Text(
+                          widget.user.displayName.characters.first.toUpperCase(),
+                          style: context.texts.titleLarge?.copyWith(
+                            color: context.colors.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Insets.lg),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(widget.user.displayName,
+                              style: context.texts.titleLarge),
+                          if (mine != null)
+                            Text(
+                              '$live on the map · $_rated rated',
+                              style: context.texts.bodySmall,
+                            ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: context.session.signOut,
+                      child: const Text('Sign out'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Insets.xl),
+                SectionTitle(
+                  'Bidets you added',
+                  trailing: TextButton.icon(
+                    onPressed: () => _open(Routes.add),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add'),
+                  ),
+                ),
+                const SizedBox(height: Insets.sm),
+                if (_failed)
+                  Notice(
+                    tone: Tone.danger,
+                    message: 'Could not load what you added.',
+                    action: OutlinedButton(
+                      onPressed: _load,
+                      child: const Text('Try again'),
+                    ),
+                  )
+                else if (mine == null)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(Insets.xl),
+                      child: CircularProgressIndicator(),
+                    ),
+                  )
+                else if (mine.isEmpty)
+                  const Notice(
+                    icon: Icons.add_location_alt_outlined,
+                    message: 'Nothing yet. The next mall, café or terminal you '
+                        'visit might be missing from the map.',
+                  )
+                else
+                  for (final b in mine)
+                    _Submission(
+                      b,
+                      onOpen: () => _open(Routes.bidet(b.id)),
+                      onEdit: () => _open(Routes.editBidet(b.id)),
+                      onRemove: () => _withdraw(b),
+                    ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Submission extends StatelessWidget {
+  const _Submission(
+    this.bidet, {
+    required this.onOpen,
+    required this.onEdit,
+    required this.onRemove,
+  });
+
+  final Bidet bidet;
+  final VoidCallback onOpen;
+  final VoidCallback onEdit;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, label, color) = switch (bidet.status) {
+      BidetStatus.pending => (
+          Icons.schedule,
+          'Waiting for review',
+          context.palette.caution
+        ),
+      BidetStatus.approved => (
+          Icons.check_circle_outline,
+          'On the map',
+          context.palette.positive
+        ),
+      BidetStatus.rejected => (
+          Icons.error_outline,
+          'Needs a fix',
+          context.colors.error
+        ),
+    };
+    final published = bidet.status == BidetStatus.approved;
+
+    return Card.outlined(
+      margin: const EdgeInsets.only(bottom: Insets.md),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(Insets.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  TypeBadge(bidet.type),
+                  const SizedBox(width: Insets.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(bidet.placeName, style: context.texts.titleSmall),
+                        Text(bidet.floor, style: context.texts.bodySmall),
+                        const SizedBox(height: Insets.xs),
+                        Fact(icon, label, color: color, strong: true),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (bidet.rejectionReason != null) ...[
+                const SizedBox(height: Insets.md),
+                Text(
+                  'Moderator: ${bidet.rejectionReason}',
+                  style: context.texts.bodyMedium,
+                ),
+              ],
+              if (!published) ...[
+                const SizedBox(height: Insets.sm),
+                Wrap(
+                  spacing: Insets.sm,
+                  children: [
+                    OutlinedButton(
+                      onPressed: onEdit,
+                      child: Text(bidet.status == BidetStatus.rejected
+                          ? 'Fix and resend'
+                          : 'Edit'),
+                    ),
+                    TextButton(
+                      onPressed: onRemove,
+                      child: const Text('Remove'),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

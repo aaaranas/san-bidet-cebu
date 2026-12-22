@@ -37,15 +37,15 @@
             </intent-filter>
 
             <!-- Android App Links: lets https://<host>/bidet/<id> open the app.
-                 TODO: replace android:host with your real Vercel domain, and
-                 serve /.well-known/assetlinks.json from it (see README) or
-                 links will simply open in the browser instead. -->
+                 android:host must be the web app's production domain, and that
+                 domain must serve /.well-known/assetlinks.json (see README), or
+                 links simply open in the browser instead. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https"
-                      android:host="sanbidet-cebu.vercel.app"/>
+                      android:host="san-bidet-cebu-admin.vercel.app"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

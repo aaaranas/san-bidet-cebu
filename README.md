@@ -1,73 +1,114 @@
 # SanBidet Cebu
 
-Crowdsourced bidet locations across Cebu — mapped, rated and verified by the
-community. One Flutter codebase ships as a **web app** (Vercel) and an
-**Android APK**.
+Find a toilet with a bidet in Cebu. Anyone can browse the map, signed-in users
+add places, and a moderator approves each one before it goes live. One Flutter
+codebase ships as a **web app** (Vercel) and an **Android APK**, with Supabase
+behind it.
 
-## Architecture
+## What it does
 
-```
-lib/
-  main.dart              Bootstrap: init Supabase, construct repositories
-  app.dart               Root widget, owns SessionController + GoRouter
-  core/
-    app_config.dart      Build-time config (--dart-define)
-    theme.dart           shadcn slate theme (light + dark), spacing tokens
-    app_scope.dart       DI via InheritedWidget, plus SessionController
-    router.dart          go_router routes, guards and deep links
-  data/
-    models/bidet.dart    Bidet, BidetType, BidetStatus, BidetRating
-    bidet_repository.dart  BidetRepository interface + Supabase impl
-    auth_repository.dart   AuthRepository interface + Supabase impl
-  features/              One folder per screen (incl. dashboard)
-    map/                 flutter_map + Mapbox 3D (web_map / mobile_map)
-  services/              Location, GIS export, platform file download
-  widgets/               Shared UI (AppTextField, EmptyState, StarRow, …)
-supabase/migrations/     SQL: ratings, RLS, storage, timestamptz
+| Who | Can |
+| --- | --- |
+| Anyone | See the map and list, filter (open now, free, step-free, type…), find the nearest, get directions, save places on the device, share a link |
+| Signed in | Add a bidet, fix and resend one that was sent back, rate, confirm "it is here and works", report a problem |
+| Moderator | Approve, edit or send back submissions, handle reports, remove listings, export GeoJSON / KML / CSV |
+
+## Try it without a backend
+
+```bash
+flutter run -d chrome -t tool/demo.dart
 ```
 
-Screens depend on the repository **interfaces**, never on Supabase directly.
-They resolve them from `AppScope` (`context.bidets`, `context.auth`,
-`context.session`, `context.location`), which is what makes them testable and
-what would make a backend swap a single-class change.
+This uses an in-memory backend with made-up bidets. Add `?role=member` or
+`?role=admin` to the address to start signed in.
 
 ## Setup
 
 ### 1. Database
 
-Run the migrations in `supabase/migrations/` in order, in the Supabase SQL
-editor. Both are idempotent.
+**Run the migrations before deploying a new version of the app**: the app reads
+columns and calls functions they create. Paste each file from
+`supabase/migrations/` into the Supabase SQL editor, in order. All can be run
+again safely.
 
-- `0001_ratings_and_policies.sql` — `profiles` and `bidet_ratings` tables, the
-  `submit_bidet_rating()` function, the `bidet-images` bucket, and all
-  row-level-security policies. Adapts to an existing `profiles` table rather
-  than assuming it can create one.
-- `0003_reports_access_and_moderation.sql` — access details, a rejected state
-  with a reason, the reports table, contributor attribution, and the proximity
-  lookup used to catch duplicates.
-- `0002_timestamptz.sql` — makes `created_at` timezone-aware, so dates no
-  longer read eight hours early in Cebu.
+| File | Adds |
+| --- | --- |
+| `0000_base.sql` | The `bidets` table, only if it does not exist |
+| `0001_ratings_and_policies.sql` | Profiles, ratings, photo bucket, row level security |
+| `0002_timestamptz.sql` | Timezone-aware `created_at` |
+| `0003_reports_access_and_moderation.sql` | Access details, rejection reasons, reports |
+| `0004_gis_hours_and_trust.sql` | PostGIS, opening hours, amenities, confirmations, tighter write rules |
 
-Then promote yourself to admin:
+An earlier `0003` stopped with *"column b.id must appear in the GROUP BY
+clause"* and undid itself. If you ran that one, run the current `0003` again.
+
+Then make yourself a moderator:
 
 ```sql
 update public.profiles set role = 'admin'
 where id = (select id from auth.users where email = 'you@example.com');
 ```
 
-### 2. Configuration
+### 2. Sign-in emails
 
-Credentials come from `--dart-define`, with the current project compiled in as
-a fallback:
+In Supabase under **Authentication → URL Configuration**, set the site URL to
+the web app's address and add `https://<your-domain>/reset-password` to the
+redirect allow list. Without it, password reset links do not work.
 
-```bash
-flutter run \
-  --dart-define=SUPABASE_URL=https://xxx.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=sb_publishable_xxx
+### 3. Configuration
+
+All optional, passed with `--dart-define`. On Vercel set the first three as
+environment variables; [`build.sh`](build.sh) forwards them.
+
+| Name | Default |
+| --- | --- |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | The current project |
+| `WEB_ORIGIN` | On web, the address it is served from. Mobile builds use it for shared links |
+| `STREET_TILES`, `STREET_ATTRIBUTION` | Esri World Street Map |
+
+The map needs no access token. Check the tile provider's terms before heavy or
+commercial use.
+
+## GIS
+
+- Points are stored as latitude and longitude. A PostGIS index over them backs
+  `bidets_near()`, which warns contributors about likely duplicates.
+- The database rejects points outside Cebu province (`bidets_in_cebu`), as does
+  the form.
+- **QGIS:** connect to the database and load the `bidets_gis` view, which has a
+  proper point geometry. Or use the GeoJSON or KML export in Review.
+- The map groups overlapping pins, and has street, satellite and terrain
+  backgrounds. **5-minute walking range** (in Layers) shades the area around
+  each bidet, so the gaps show where the map needs more.
+
+## Architecture
+
+```
+lib/
+  main.dart, app.dart    Start-up, and the root widget that owns all state
+  core/                  Theme, routes, config, dependency scope
+  data/                  Models, and repository interfaces + Supabase versions
+  domain/                Pure logic: distance, clustering, filtering, sorting
+  state/                 Session, bidets (with offline copy), saved, location
+  services/              Location, directions and sharing, GIS export
+  features/              One folder per screen
+  widgets/               Shared pieces
+supabase/migrations/     Schema and security rules
+supabase/tests/          Checks of those rules
+tool/demo.dart           The app on a fake backend
 ```
 
-On Vercel, set `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `WEB_ORIGIN` as project
-environment variables; [`build.sh`](build.sh) forwards them.
+Screens depend on the repository **interfaces**, resolved from `AppScope`
+(`context.repo`, `context.auth`, `context.store`…). That is what lets the tests
+and the demo run without Supabase. Who may do what is enforced in the database;
+the app only hides what would be refused.
+
+### Accessibility
+
+Tests check WCAG AA text contrast in light and dark, that every control has a
+label and a 48 px target, and that screens still lay out at double text size.
+State is never shown by colour alone, reduced motion is respected, and the list
+offers everything the map does.
 
 ## Building
 
@@ -77,32 +118,19 @@ environment variables; [`build.sh`](build.sh) forwards them.
 flutter build web --release
 ```
 
-Vercel runs `build.sh` and serves `build/web`. Note `--wasm` is **not**
-available: `geolocator_web` still imports `dart:html`.
+Vercel runs `build.sh` and serves `build/web`. `--wasm` is **not** available:
+`geolocator_web` still imports `dart:html`.
 
 ### Android
 
-Always build per-ABI. A fat APK ships arm64 + armeabi + x86_64 native libs to
-every device:
+Build per ABI, or every device downloads the native code for all of them:
 
 ```bash
 flutter build apk --release --split-per-abi
 ```
 
-| Build | Size |
-| --- | --- |
-| Fat APK (before the split) | 50.3 MB |
-| arm64-v8a | 43.3 MB |
-| armeabi-v7a | 34.4 MB |
-| x86_64 | 46.0 MB |
-
-The Mapbox native SDK is most of that weight. Dropping `mapbox_maps_flutter`
-and keeping only the flutter_map tile layers takes arm64 down to roughly
-18 MB, if size matters more than the 3D view.
-
 **After changing dependencies, run `flutter clean`.** The generated
-`web_plugin_registrant.dart` is cached and will keep importing removed plugins,
-failing the web build with confusing "couldn't resolve package" errors.
+`web_plugin_registrant.dart` is cached and keeps importing removed plugins.
 
 ### Release signing
 
@@ -128,9 +156,8 @@ builds signed APKs on a `v*` tag from the `KEYSTORE_BASE64`,
 `/bidet/<id>` is a real URL on web and an Android App Link. To make links open
 the app instead of the browser:
 
-1. Set the real domain in `android:host` in
-   [`android/app/src/main/AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml)
-   (currently the placeholder `sanbidet-cebu.vercel.app`).
+1. Set your production domain in `android:host` in
+   [`android/app/src/main/AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml).
 2. Get your signing fingerprint:
    `keytool -list -v -keystore upload-keystore.jks -alias upload`
 3. Set `ANDROID_CERT_SHA256` in Vercel; `build.sh` writes
@@ -139,15 +166,14 @@ the app instead of the browser:
 ## Testing
 
 ```bash
-flutter analyze   # clean
-flutter test      # 28 tests
+flutter analyze
+flutter test
+supabase/tests/run.sh   # needs a local PostgreSQL with PostGIS
 ```
 
-Both targets build: `flutter build web --release` and
-`flutter build apk --release --split-per-abi`.
-
-`test/fakes.dart` provides `FakeBidetRepository` and `FakeAuthRepository`;
-`wrap()` in `test/widget_test.dart` mounts a widget with theme + DI in place.
+`test/app_test.dart` drives the whole app over the fakes in `test/fakes.dart`.
+The SQL tests apply every migration twice, then try to break the rules as a
+guest, a contributor and a moderator.
 
 ## Permissions
 

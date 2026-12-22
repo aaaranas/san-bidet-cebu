@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/app_config.dart';
+
 /// Domain-level view of the signed-in user, so screens never import Supabase
 /// types directly.
 class AppUser {
@@ -28,6 +30,10 @@ class AuthFailure implements Exception {
   String toString() => message;
 }
 
+/// What happened after registering. With email confirmation switched on there
+/// is an account but no session yet, and the person has to be told so.
+enum SignUpOutcome { signedIn, confirmEmail }
+
 abstract interface class AuthRepository {
   AppUser? get currentUser;
 
@@ -36,12 +42,19 @@ abstract interface class AuthRepository {
 
   Future<AppUser> signIn(String email, String password);
 
-  Future<AppUser> signUp(String email, String password, {required String username});
+  Future<SignUpOutcome> signUp(
+    String email,
+    String password, {
+    required String username,
+  });
+
+  /// Emails a link that opens `/reset-password` with a recovery session.
+  Future<void> sendPasswordReset(String email);
+
+  /// Sets a new password for the signed-in (or recovering) user.
+  Future<void> updatePassword(String password);
 
   Future<void> signOut();
-
-  /// Re-reads the profile row (role may have changed server-side).
-  Future<AppUser?> refresh();
 }
 
 class SupabaseAuthRepository implements AuthRepository {
@@ -101,43 +114,52 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AppUser> signIn(String email, String password) async {
-    try {
-      final res = await _client.auth
-          .signInWithPassword(email: email, password: password);
-      final user = res.user;
-      if (user == null) {
-        throw const AuthFailure('Could not sign in. Please try again.');
-      }
-      _isAdmin = await _fetchIsAdmin(user.id);
-      return _toAppUser(user)!;
-    } on AuthApiException catch (e) {
-      throw AuthFailure(_friendly(e));
-    } on AuthException catch (e) {
-      throw AuthFailure(e.message);
-    }
-  }
+  Future<AppUser> signIn(String email, String password) => _guard(() async {
+        final res = await _client.auth
+            .signInWithPassword(email: email, password: password);
+        final user = res.user;
+        if (user == null) {
+          throw const AuthFailure('Could not sign in. Please try again.');
+        }
+        _isAdmin = await _fetchIsAdmin(user.id);
+        return _toAppUser(user)!;
+      });
 
   @override
-  Future<AppUser> signUp(
+  Future<SignUpOutcome> signUp(
     String email,
     String password, {
     required String username,
-  }) async {
-    try {
-      final res = await _client.auth.signUp(
-        email: email,
-        password: password,
-        data: {'username': username},
-      );
-      final user = res.user;
-      if (user == null) {
-        throw const AuthFailure(
-          'Check your inbox to confirm your address before signing in.',
+  }) =>
+      _guard(() async {
+        final res = await _client.auth.signUp(
+          email: email,
+          password: password,
+          data: {'username': username},
+          emailRedirectTo: AppConfig.webOrigin,
         );
-      }
-      _isAdmin = await _fetchIsAdmin(user.id);
-      return _toAppUser(user)!;
+        // A user without a session means the address is awaiting confirmation.
+        if (res.session == null) return SignUpOutcome.confirmEmail;
+        _isAdmin = await _fetchIsAdmin(res.user?.id);
+        return SignUpOutcome.signedIn;
+      });
+
+  @override
+  Future<void> sendPasswordReset(String email) => _guard(
+        () => _client.auth.resetPasswordForEmail(
+          email,
+          redirectTo: '${AppConfig.webOrigin}/reset-password',
+        ),
+      );
+
+  @override
+  Future<void> updatePassword(String password) => _guard(
+        () => _client.auth.updateUser(UserAttributes(password: password)),
+      );
+
+  Future<T> _guard<T>(Future<T> Function() action) async {
+    try {
+      return await action();
     } on AuthApiException catch (e) {
       throw AuthFailure(_friendly(e));
     } on AuthException catch (e) {
@@ -169,12 +191,5 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<void> signOut() async {
     await _client.auth.signOut();
     _isAdmin = false;
-  }
-
-  @override
-  Future<AppUser?> refresh() async {
-    final user = _client.auth.currentUser;
-    _isAdmin = await _fetchIsAdmin(user?.id);
-    return _toAppUser(user);
   }
 }

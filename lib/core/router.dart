@@ -1,129 +1,132 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../features/admin/admin_screen.dart';
+import '../features/account/account_screen.dart';
+import '../features/admin/review_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/auth/reset_password_screen.dart';
 import '../features/auth/signup_screen.dart';
-import '../features/bidet/bidet_add_screen.dart';
 import '../features/bidet/bidet_detail_screen.dart';
-import '../features/dashboard/dashboard_screen.dart';
-import '../features/home/home_screen.dart';
-import '../features/map/map_screen.dart';
-import 'app_scope.dart';
-import 'theme.dart';
+import '../features/bidet/bidet_form_screen.dart';
+import '../features/explore/explore_screen.dart';
+import '../features/saved/saved_screen.dart';
+import '../features/shell/app_shell.dart';
+import '../state/session_controller.dart';
+import '../widgets/common.dart';
+import 'ui.dart';
 
 abstract final class Routes {
-  static const home = '/';
-  static const map = '/map';
+  static const explore = '/';
+  static const saved = '/saved';
+  static const you = '/you';
+  static const review = '/review';
+  static const add = '/add';
   static const login = '/login';
-  static const adminLogin = '/login/admin';
   static const signup = '/signup';
-  static const dashboard = '/dashboard';
-  static const addBidet = '/add';
-  static const admin = '/admin';
+  static const resetPassword = '/reset-password';
 
   static String bidet(String id) => '/bidet/$id';
+  static String editBidet(String id) => '/bidet/$id/edit';
+
+  /// A sign-in link that comes back to [from] afterwards.
+  static String loginFrom(String from) =>
+      '$login?from=${Uri.encodeComponent(from)}';
+
+  /// Addresses from before the redesign, so old bookmarks still work.
+  static const _moved = {
+    '/map': explore,
+    '/dashboard': you,
+    '/admin': review,
+    '/login/admin': '$login?from=%2Freview',
+  };
 }
 
-/// Declarative routing, replacing imperative Navigator.push calls.
-///
-/// This is what gives the web build real URLs — `/bidet/<id>` is now
-/// bookmarkable and shareable — and it is the same mechanism Android App
-/// Links hand off to, so one shared link works on both targets.
-GoRouter buildRouter(SessionController session) {
+/// Where to go after signing in. Only paths inside the app are honoured.
+String afterSignIn(String? from) =>
+    from != null && from.startsWith('/') && !from.startsWith('//')
+        ? from
+        : Routes.you;
+
+GoRouter buildRouter(SessionController session, {String? initialLocation}) {
+  StatefulShellBranch branch(String path, Widget screen) => StatefulShellBranch(
+        routes: [GoRoute(path: path, builder: (_, __) => screen)],
+      );
+
+  // Pushed pages get their own address, so on the web Back returns to the map
+  // and the address bar can be copied.
+  GoRouter.optionURLReflectsImperativeAPIs = true;
+
   return GoRouter(
-    initialLocation: Routes.home,
-    // Re-evaluates redirects whenever auth state changes, so signing out drops
-    // the user off a guarded page without any screen having to handle it.
+    initialLocation: initialLocation ?? Routes.explore,
     refreshListenable: session,
     redirect: (context, state) {
-      // Hold everything until the persisted session is restored, otherwise a
-      // web refresh flashes the landing page before bouncing onward.
+      final path = state.uri.path;
+      final moved = Routes._moved[path];
+      if (moved != null) return moved;
+
+      // Decide nothing until the saved session has been restored, or a web
+      // refresh would bounce a signed-in user to the login page.
       if (!session.isReady) return null;
 
-      final path = state.matchedLocation;
-      final signedIn = session.isSignedIn;
-
-      const guarded = {Routes.addBidet, Routes.dashboard};
-      if (guarded.contains(path) && !signedIn) {
-        return '${Routes.login}?from=${Uri.encodeComponent(state.uri.toString())}';
+      final needsAccount = path == Routes.add ||
+          path == Routes.review ||
+          path.endsWith('/edit');
+      if (needsAccount && !session.isSignedIn) {
+        return Routes.loginFrom(state.uri.toString());
       }
+      if (path == Routes.review && !session.isAdmin) return Routes.you;
 
-      if (path == Routes.admin && !session.isAdmin) {
-        return signedIn ? Routes.dashboard : Routes.adminLogin;
+      if (session.isSignedIn &&
+          (path == Routes.login || path == Routes.signup)) {
+        return afterSignIn(state.uri.queryParameters['from']);
       }
-
-      // Already signed in? Skip the auth screens.
-      if (signedIn &&
-          (path == Routes.login ||
-              path == Routes.signup ||
-              path == Routes.adminLogin)) {
-        return session.isAdmin ? Routes.admin : Routes.dashboard;
-      }
-
       return null;
     },
     routes: [
-      GoRoute(path: Routes.home, builder: (_, __) => const HomeScreen()),
-      GoRoute(path: Routes.map, builder: (_, __) => const MapScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (_, __, shell) => AppShell(shell: shell),
+        branches: [
+          branch(Routes.explore, const ExploreScreen()),
+          branch(Routes.saved, const SavedScreen()),
+          branch(Routes.you, const AccountScreen()),
+          branch(Routes.review, const ReviewScreen()),
+        ],
+      ),
+      GoRoute(path: Routes.add, builder: (_, __) => const BidetFormScreen()),
       GoRoute(
-        path: Routes.dashboard,
-        builder: (_, __) => const DashboardScreen(),
+        path: '/bidet/:id',
+        builder: (_, state) =>
+            BidetDetailScreen(bidetId: state.pathParameters['id']!),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            builder: (_, state) =>
+                BidetFormScreen(editingId: state.pathParameters['id']),
+          ),
+        ],
       ),
       GoRoute(
         path: Routes.login,
-        builder: (_, state) => LoginScreen(
-          redirectTo: state.uri.queryParameters['from'],
-        ),
+        builder: (_, state) =>
+            LoginScreen(from: state.uri.queryParameters['from']),
       ),
       GoRoute(
-        path: Routes.adminLogin,
-        builder: (_, __) => const LoginScreen(adminMode: true),
+        path: Routes.signup,
+        builder: (_, state) =>
+            SignupScreen(from: state.uri.queryParameters['from']),
       ),
-      GoRoute(path: Routes.signup, builder: (_, __) => const SignupScreen()),
-      GoRoute(path: Routes.addBidet, builder: (_, __) => const BidetAddScreen()),
-      GoRoute(path: Routes.admin, builder: (_, __) => const AdminScreen()),
       GoRoute(
-        path: '/bidet/:id',
-        builder: (_, state) => BidetDetailScreen(
-          bidetId: state.pathParameters['id']!,
-          // Present when navigated from the map, absent on a cold deep link.
-          initial: state.extra as BidetDetailArgs?,
-        ),
+        path: Routes.resetPassword,
+        builder: (_, __) => const ResetPasswordScreen(),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(Insets.xxl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.explore_off_outlined,
-                  size: 52,
-                  color: context.shad.mutedForeground,
-                ),
-                const SizedBox(height: Insets.md),
-                Text(
-                  'Page not found',
-                  style: context.texts.titleLarge,
-                ),
-                const SizedBox(height: Insets.xs),
-                Text(
-                  state.uri.toString(),
-                  style: TextStyle(color: context.shad.mutedForeground),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: Insets.xl),
-                FilledButton(
-                  onPressed: () => context.go(Routes.home),
-                  child: const Text('Go home'),
-                ),
-              ],
-            ),
-          ),
+      body: EmptyState(
+        icon: Icons.explore_off_outlined,
+        title: 'Page not found',
+        message: 'That link does not lead anywhere.',
+        action: FilledButton(
+          onPressed: () => context.go(Routes.explore),
+          child: const Text('Go to the map'),
         ),
       ),
     ),
