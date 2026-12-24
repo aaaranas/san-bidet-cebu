@@ -20,8 +20,9 @@ class BrandMark extends StatelessWidget {
 /// "SanBidet Cebu" in the brand font, whose i is dotted with a water drop.
 /// That font is for the name only.
 class Wordmark extends StatelessWidget {
-  const Wordmark({super.key, this.size = 28});
+  const Wordmark({super.key, this.size = 28, this.color});
 
+  final Color? color;
   final double size;
 
   @override
@@ -34,7 +35,7 @@ class Wordmark extends StatelessWidget {
             fontWeight: FontWeight.w600,
             fontSize: size,
             height: 1.2,
-            color: context.colors.primary,
+            color: color ?? context.colors.primary,
           ),
         ),
       );

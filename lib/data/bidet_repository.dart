@@ -42,6 +42,11 @@ abstract interface class BidetRepository {
   Future<Set<String>> fetchRatedIds();
   Future<void> rate(String bidetId, BidetRating rating);
 
+  /// Approved comments, newest first: for one bidet, or across all of them.
+  Future<List<Review>> fetchReviews({String? bidetId});
+  Future<void> setHelpful(String reviewId, bool helpful);
+  Future<List<Contributor>> fetchTopContributors();
+
   /// Records that this user found it there and working.
   Future<void> confirm(String bidetId);
   Future<void> report(String bidetId, ReportKind kind, String? note);
@@ -52,6 +57,12 @@ abstract interface class BidetRepository {
   Future<void> approve(String id);
   Future<void> reject(String id, String reason);
   Future<List<BidetReport>> fetchOpenReports();
+
+  /// Comments waiting for a decision.
+  Future<List<Review>> fetchPendingReviews();
+
+  /// Takes the whole review, so that only the words that were read are judged.
+  Future<void> moderateReview(Review review, {required bool approve});
 
   /// Closes every open report about a listing.
   Future<void> resolveReports(String bidetId);
@@ -203,7 +214,7 @@ class SupabaseBidetRepository implements BidetRepository {
     if (userId == null) return null;
     final row = await _db
         .from('bidet_ratings')
-        .select('cleanliness, pressure, accessibility, privacy')
+        .select()
         .eq('bidet_id', bidetId)
         .eq('user_id', userId)
         .maybeSingle();
@@ -225,13 +236,64 @@ class SupabaseBidetRepository implements BidetRepository {
   /// same time cannot overwrite each other.
   @override
   Future<void> rate(String bidetId, BidetRating rating) =>
-      _guard(() => _db.rpc('submit_bidet_rating', params: {
-            'p_bidet_id': bidetId,
-            'p_cleanliness': rating.cleanliness,
-            'p_pressure': rating.pressure,
-            'p_accessibility': rating.accessibility,
-            'p_privacy': rating.privacy,
-          }));
+      _guard(() async {
+        final scores = {
+          'p_bidet_id': bidetId,
+          'p_cleanliness': rating.cleanliness,
+          'p_pressure': rating.pressure,
+          'p_accessibility': rating.accessibility,
+          'p_privacy': rating.privacy,
+        };
+        try {
+          await _db.rpc('submit_bidet_review',
+              params: {...scores, 'p_comment': rating.comment});
+        } on PostgrestException catch (e) {
+          // Scores alone still work on a database without migration 0006.
+          if (e.code != 'PGRST202' || rating.comment.isNotEmpty) rethrow;
+          await _db.rpc('submit_bidet_rating', params: scores);
+        }
+      });
+
+  Future<List<Review>> _reviews(Map<String, dynamic> params) =>
+      _guard(() async => [
+            for (final r in await _db.rpc('list_reviews', params: params) as List)
+              Review.fromMap(r as Map<String, dynamic>),
+          ]);
+
+  @override
+  Future<List<Review>> fetchReviews({String? bidetId}) =>
+      _reviews({'p_bidet_id': bidetId});
+
+  @override
+  Future<List<Review>> fetchPendingReviews() =>
+      _reviews({'p_status': 'pending', 'p_limit': 100});
+
+  @override
+  Future<void> setHelpful(String reviewId, bool helpful) => _guard(
+        () => _db.rpc('set_review_helpful', params: {
+          'p_review_id': reviewId,
+          'p_helpful': helpful,
+        }),
+      );
+
+  @override
+  Future<void> moderateReview(Review review, {required bool approve}) => _guard(
+        () => _db.rpc('moderate_review', params: {
+          'p_review_id': review.id,
+          'p_comment': review.comment,
+          'p_approve': approve,
+        }),
+      );
+
+  @override
+  Future<List<Contributor>> fetchTopContributors() => _guard(() async => [
+        for (final r in await _db.rpc('top_contributors') as List)
+          (
+            name: r['username'] as String,
+            bidets: (r['bidets'] as num).toInt(),
+            reviews: (r['reviews'] as num).toInt(),
+          ),
+      ]);
 
   @override
   Future<void> confirm(String bidetId) => _guard(
@@ -300,6 +362,9 @@ String describeDatabaseError(String? code, String message) {
   }
   if (text.contains('bidets_text_lengths')) {
     return 'One of the descriptions is too short or too long.';
+  }
+  if (text.contains('comment_length')) {
+    return 'Comments need 3 to 500 characters.';
   }
   if (code == '42501' || text.contains('row-level security')) {
     return 'You are not allowed to do that. If your session expired, sign out '

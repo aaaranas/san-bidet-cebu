@@ -79,6 +79,51 @@ do $$ begin
 end $$;
 do $$ begin assert pg_temp.fails($q$select confirm_bidet('10000000-0000-0000-0000-000000000001')$q$), 'anon confirmed'; end $$;
 
+-- Reviews: scores count at once, words wait for a moderator.
+reset role; set role authenticated; select pg_temp.act_as('b');
+select submit_bidet_review('10000000-0000-0000-0000-000000000001', 5, 5, 5, 5, '  Strong hose, bring tissue ');
+do $$ begin
+  assert (select count(*) = 0 from list_reviews()), 'unapproved comment is public';
+  assert (select comment = 'Strong hose, bring tissue' and comment_status = 'pending' from bidet_ratings), 'author cannot see own';
+  assert pg_temp.fails($q$select * from list_reviews(null, 'pending')$q$), 'member read the queue';
+  assert pg_temp.fails($q$select * from list_reviews(null, null)$q$), 'member read the queue with null';
+  assert pg_temp.fails($q$select moderate_review((select id from bidet_ratings), 'Strong hose, bring tissue', true)$q$), 'member approved';
+  assert pg_temp.fails($q$update bidet_ratings set comment_status = 'approved'; select 1/(select count(*) from bidet_ratings where comment_status = 'approved')$q$), 'direct approval';
+  assert pg_temp.fails($q$select submit_bidet_review('10000000-0000-0000-0000-000000000001', 5, 5, 5, 5, repeat('x', 501))$q$), 'endless comment';
+end $$;
+select pg_temp.act_as('c');
+do $$ begin
+  assert pg_temp.fails($q$select moderate_review((select id from list_reviews(null, 'pending')), 'other words', true)$q$), 'approved text nobody read';
+end $$;
+select moderate_review(id, comment, true) from list_reviews(null, 'pending');
+select pg_temp.act_as('b');
+do $$ begin
+  assert (select is_mine and username is not null and pressure = 5 from list_reviews('10000000-0000-0000-0000-000000000001')), 'approved comment missing';
+  assert pg_temp.fails($q$select set_review_helpful((select id from list_reviews()), true)$q$), 'voted for own review';
+end $$;
+select pg_temp.act_as('a');
+select set_review_helpful(id, true) from list_reviews();
+select set_review_helpful(id, true) from list_reviews();
+do $$ begin
+  assert (select helpful_count = 1 and helpful_by_me and not is_mine from list_reviews()), 'vote wrong';
+  assert (select count(*) = 0 from review_votes), 'votes readable';
+end $$;
+-- Same words, new score: still approved. New words: back to the queue.
+select pg_temp.act_as('b');
+select submit_bidet_review('10000000-0000-0000-0000-000000000001', 4, 4, 4, 4, 'Strong hose, bring tissue');
+do $$ begin assert (select helpful_count = 1 and pressure = 4 from list_reviews()), 'approval lost'; end $$;
+reset role; set role anon; select pg_temp.act_as('');
+do $$ begin
+  assert (select not is_mine and not helpful_by_me from list_reviews()), 'anon cannot read';
+  assert (select count(*) = 2 from top_contributors()), 'contributors';
+  assert pg_temp.fails($q$select set_review_helpful((select id from list_reviews()), true)$q$), 'anon voted';
+end $$;
+reset role; set role authenticated; select pg_temp.act_as('b');
+select submit_bidet_review('10000000-0000-0000-0000-000000000001', 4, 4, 4, 4, 'Changed words');
+do $$ begin assert (select count(*) = 0 from list_reviews()), 'edited comment still public'; end $$;
+select submit_bidet_review('10000000-0000-0000-0000-000000000001', 4, 4, 4, 4, '');
+do $$ begin assert (select comment is null from bidet_ratings), 'comment not removed'; end $$;
+
 reset role; set role authenticated; select pg_temp.act_as('c');
 select reject_bidet('10000000-0000-0000-0000-000000000001', 'Closed down');
 do $$ begin assert (select bool_and(resolved) from bidet_reports), 'reports left open'; end $$;

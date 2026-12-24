@@ -39,6 +39,7 @@ again safely.
 | `0003_reports_access_and_moderation.sql` | Access details, rejection reasons, reports |
 | `0004_gis_hours_and_trust.sql` | PostGIS, opening hours, amenities, confirmations, tighter write rules |
 | `0005_google_usernames.sql` | Public names for Google sign-ups that do not reveal their email |
+| `0006_reviews.sql` | Written reviews, helpful votes, top contributors |
 
 An earlier `0003` stopped with *"column b.id must appear in the GROUP BY
 clause"* and undid itself. If you ran that one, run the current `0003` again.
@@ -92,6 +93,11 @@ commercial use.
   the form.
 - **QGIS:** connect to the database and load the `bidets_gis` view, which has a
   proper point geometry. Or use the GeoJSON or KML export in Review.
+- **Community** lists approved reviews, top contributors and bidets nobody has
+  rated. Scores count at once; comments wait for a moderator (Review, Comments).
+- Water is the app's signature look: `shaders/pool.frag` and `shaders/orb.frag`,
+  used through `lib/widgets/water.dart`. Springs are in `lib/widgets/motion.dart`.
+  Both stop under the system's "reduce motion" setting.
 - The map groups overlapping pins. Layers offers eight backgrounds: streets,
   detailed (OpenStreetMap), satellite, hybrid, topographic, terrain, light and
   dark. They are defined in `lib/features/map/map_style.dart`.

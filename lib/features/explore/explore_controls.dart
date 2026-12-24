@@ -4,6 +4,8 @@ import '../../domain/bidet_query.dart';
 import '../../state/bidet_store.dart';
 import '../../widgets/bidet_bits.dart';
 import '../../widgets/common.dart';
+import '../../widgets/motion.dart';
+import '../../widgets/water.dart';
 
 class SearchField extends StatelessWidget {
   const SearchField({
@@ -167,11 +169,15 @@ class ResultsHeader extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          BusyButton(
-            label: 'Find the nearest bidet',
-            icon: Icons.near_me,
-            busy: locating,
-            onPressed: onNearest,
+          Pressable(
+            child: WaterButton(
+              child: BusyButton(
+                label: 'Find the nearest bidet',
+                icon: Icons.near_me,
+                busy: locating,
+                onPressed: onNearest,
+              ),
+            ),
           ),
           const SizedBox(height: Insets.xs),
           Row(
@@ -292,11 +298,18 @@ List<Widget> resultSlivers(
         padding: const EdgeInsets.fromLTRB(Insets.sm, 0, Insets.sm, Insets.xl),
         sliver: SliverList.builder(
           itemCount: results.length,
-          itemBuilder: (_, i) => BidetTile(
-            bidet: results[i].bidet,
-            meters: results[i].meters,
-            selected: results[i].bidet.id == selectedId,
-            onTap: () => onSelect(results[i].bidet),
+          itemBuilder: (_, i) => SpringIn(
+            key: ValueKey(results[i].bidet.id),
+            once: 'result-${results[i].bidet.id}',
+            order: i,
+            child: Pressable(
+              child: BidetTile(
+                bidet: results[i].bidet,
+                meters: results[i].meters,
+                selected: results[i].bidet.id == selectedId,
+                onTap: () => onSelect(results[i].bidet),
+              ),
+            ),
           ),
         ),
       ),

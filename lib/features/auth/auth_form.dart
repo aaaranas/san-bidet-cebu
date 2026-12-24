@@ -6,6 +6,8 @@ import '../../data/auth_repository.dart';
 import '../../core/app_scope.dart';
 import '../../widgets/brand.dart';
 import '../../widgets/common.dart';
+import '../../widgets/motion.dart';
+import '../../widgets/water.dart';
 
 /// Layout shared by sign-in, sign-up and password reset.
 class AuthPage extends StatelessWidget {
@@ -22,30 +24,33 @@ class AuthPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+        extendBodyBehindAppBar: true,
         appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          scrolledUnderElevation: 0,
           leading: BackButton(
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0x99042B30),
+              foregroundColor: Colors.white,
+            ),
             onPressed: () =>
                 context.canPop() ? context.pop() : context.go(Routes.explore),
           ),
         ),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(Insets.xl),
-            child: ContentColumn(
-              maxWidth: 420,
-              // Lets password managers offer and save details for the form.
-              child: AutofillGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Row(
-                      children: [
-                        BrandMark(size: 40),
-                        SizedBox(width: Insets.md),
-                        Flexible(child: Wordmark(size: 26)),
-                      ],
-                    ),
-                    const SizedBox(height: Insets.xl),
+        body: SingleChildScrollView(
+          child: Column(
+            children: [
+              const _BrandPool(),
+              Padding(
+                padding: const EdgeInsets.all(Insets.xl),
+                child: SpringIn(
+                  child: ContentColumn(
+                    maxWidth: 420,
+                    // Lets password managers offer and save details for the form.
+                    child: AutofillGroup(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                     Semantics(
                       header: true,
                       child: Text(title, style: context.texts.headlineMedium),
@@ -58,7 +63,54 @@ class AuthPage extends StatelessWidget {
                     ),
                     const SizedBox(height: Insets.xl),
                     ...children,
-                  ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// The name on the water, above the form.
+class _BrandPool extends StatelessWidget {
+  const _BrandPool();
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius:
+            const BorderRadius.vertical(bottom: Radius.circular(Radii.xl)),
+        child: Pool(
+          scrim: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: [0, 0.3, 0.55, 1],
+            colors: [
+              Color(0x00042B30),
+              Color(0x1A042B30),
+              Color(0x99042B30),
+              Color(0xB3042B30),
+            ],
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 200),
+              child: const Padding(
+                padding: EdgeInsets.fromLTRB(
+                    Insets.xl, kToolbarHeight + Insets.lg, Insets.xl, Insets.xl),
+                child: ContentColumn(
+                  maxWidth: 420,
+                  child: Row(
+                    children: [
+                      BrandMark(size: 56),
+                      SizedBox(width: Insets.md),
+                      Flexible(child: Wordmark(size: 30, color: Colors.white)),
+                    ],
+                  ),
                 ),
               ),
             ),

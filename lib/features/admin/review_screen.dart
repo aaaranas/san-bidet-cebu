@@ -10,6 +10,7 @@ import '../../domain/relative_time.dart';
 import '../../services/gis_export_service.dart';
 import '../../widgets/bidet_bits.dart';
 import '../../widgets/common.dart';
+import '../community/review_card.dart';
 import '../map/base_map.dart';
 
 /// Moderation: the queue, open reports, and everything already published.
@@ -38,6 +39,7 @@ class _ReviewBodyState extends State<_ReviewBody> {
 
   List<Bidet> _pending = const [];
   List<Bidet> _live = const [];
+  List<Review> _comments = const [];
   Map<String, List<BidetReport>> _reports = const {};
   final Set<String> _busy = {};
   bool _loading = true;
@@ -52,10 +54,12 @@ class _ReviewBodyState extends State<_ReviewBody> {
   Future<void> _load() async {
     final repo = context.repo;
     try {
-      final (pending, live, reports) = await (
+      final (pending, live, reports, comments) = await (
         repo.fetchPending(),
         repo.fetchApproved(),
         repo.fetchOpenReports(),
+        // The rest of the page must work on a database without migration 0006.
+        repo.fetchPendingReviews().catchError((_) => <Review>[]),
       ).wait;
       if (!mounted) return;
       final grouped = <String, List<BidetReport>>{};
@@ -65,6 +69,7 @@ class _ReviewBodyState extends State<_ReviewBody> {
       setState(() {
         _pending = pending;
         _live = live;
+        _comments = comments;
         _reports = grouped;
         _loading = false;
         _failed = false;
@@ -120,6 +125,12 @@ class _ReviewBodyState extends State<_ReviewBody> {
     _act(b.id, () => repo.resolveReports(b.id), 'Reports closed.');
   }
 
+  void _judge(Review r, {required bool approve}) {
+    final repo = context.repo;
+    _act(r.id, () => repo.moderateReview(r, approve: approve),
+        approve ? 'Comment published.' : 'Comment kept off the site.');
+  }
+
   Future<void> _edit(Bidet b) async {
     await context.push(Routes.editBidet(b.id));
     if (mounted) _load();
@@ -143,7 +154,7 @@ class _ReviewBodyState extends State<_ReviewBody> {
     ]..sort((a, b) => _reports[b.id]!.length - _reports[a.id]!.length);
 
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Review'),
@@ -172,9 +183,12 @@ class _ReviewBodyState extends State<_ReviewBody> {
             const SizedBox(width: Insets.sm),
           ],
           bottom: TabBar(
+            isScrollable: !context.isWide,
+            tabAlignment: context.isWide ? null : TabAlignment.start,
             tabs: [
               Tab(text: 'Queue (${_pending.length})'),
               Tab(text: 'Reports (${reported.length})'),
+              Tab(text: 'Comments (${_comments.length})'),
               Tab(text: 'Live (${_live.length})'),
             ],
           ),
@@ -224,6 +238,30 @@ class _ReviewBodyState extends State<_ReviewBody> {
                           message: 'Problems people report will appear here.',
                         ),
                       ),
+                      _comments.isEmpty
+                          ? const EmptyState(
+                              icon: Icons.rate_review_outlined,
+                              title: 'No comments to check',
+                              message: 'New review comments will appear here.',
+                            )
+                          : RefreshIndicator(
+                              onRefresh: _load,
+                              child: ListView(
+                                padding: const EdgeInsets.all(Insets.lg),
+                                children: [
+                                  for (final r in _comments)
+                                    ContentColumn(
+                                      maxWidth: 720,
+                                      child: _CommentCard(
+                                        r,
+                                        key: ValueKey(r.id),
+                                        busy: _busy.contains(r.id),
+                                        onJudge: (ok) => _judge(r, approve: ok),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
                       _list(
                         _live,
                         (b) => BidetTile(
@@ -536,5 +574,61 @@ class _ReasonDialogState extends State<_ReasonDialog> {
                 : 'Send back'),
           ),
         ],
+      );
+}
+
+class _CommentCard extends StatelessWidget {
+  const _CommentCard(
+    this.review, {
+    super.key,
+    required this.busy,
+    required this.onJudge,
+  });
+
+  final Review review;
+  final bool busy;
+  final ValueChanged<bool> onJudge;
+
+  @override
+  Widget build(BuildContext context) => Card.outlined(
+        margin: const EdgeInsets.only(bottom: Insets.lg),
+        child: Padding(
+          padding: const EdgeInsets.all(Insets.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(review.placeName,
+                        style: context.texts.titleMedium),
+                  ),
+                  ScorePill(review.rating.overall),
+                ],
+              ),
+              Text(
+                '${review.author}, ${timeAgo(review.createdAt, DateTime.now())}',
+                style: context.texts.bodySmall,
+              ),
+              const SizedBox(height: Insets.md),
+              Text(review.comment, style: context.texts.bodyLarge),
+              const SizedBox(height: Insets.md),
+              Wrap(
+                spacing: Insets.sm,
+                runSpacing: Insets.sm,
+                children: [
+                  FilledButton(
+                    onPressed: busy ? null : () => onJudge(true),
+                    child: const Text('Publish'),
+                  ),
+                  OutlinedButton(
+                    onPressed: busy ? null : () => onJudge(false),
+                    child: const Text('Do not publish'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       );
 }

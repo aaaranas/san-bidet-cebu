@@ -12,7 +12,7 @@ class AppShell extends StatelessWidget {
   final StatefulNavigationShell shell;
 
   /// Position of the shell branches in the router.
-  static const _explore = 0, _saved = 1, _you = 2, _review = 3;
+  static const _explore = 0, _saved = 1, _you = 2, _review = 3, _community = 4;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -21,14 +21,16 @@ class AppShell extends StatelessWidget {
           // `branch` is null for "Add", which opens a page over the shell.
           final items = <({int? branch, IconData icon, IconData on, String label})>[
             (branch: _explore, icon: Icons.map_outlined, on: Icons.map, label: 'Explore'),
+            (branch: _community, icon: Icons.forum_outlined, on: Icons.forum, label: 'Community'),
             (branch: _saved, icon: Icons.bookmark_outline, on: Icons.bookmark, label: 'Saved'),
             (branch: null, icon: Icons.add_location_alt_outlined, on: Icons.add_location_alt, label: 'Add'),
-            if (context.session.isAdmin)
+            // Six do not fit across a phone. There it opens from "You".
+            if (context.session.isAdmin && context.isWide)
               (branch: _review, icon: Icons.fact_check_outlined, on: Icons.fact_check, label: 'Review'),
             (branch: _you, icon: Icons.person_outline, on: Icons.person, label: 'You'),
           ];
           final index = items.indexWhere((i) => i.branch == shell.currentIndex);
-          final selected = index < 0 ? 0 : index;
+          final selected = index < 0 ? items.length - 1 : index;
 
           void go(int i) {
             final branch = items[i].branch;

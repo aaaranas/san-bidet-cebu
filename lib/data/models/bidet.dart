@@ -287,12 +287,18 @@ class BidetRating {
     required this.pressure,
     required this.accessibility,
     required this.privacy,
+    this.comment = '',
+    this.commentStatus = BidetStatus.pending,
   });
 
   final double cleanliness;
   final double pressure;
   final double accessibility;
   final double privacy;
+
+  /// What they wrote, or empty. Public only once a moderator approves it.
+  final String comment;
+  final BidetStatus commentStatus;
 
   double get overall => (cleanliness + pressure + accessibility + privacy) / 4;
 
@@ -303,9 +309,68 @@ class BidetRating {
       pressure: v('pressure'),
       accessibility: v('accessibility'),
       privacy: v('privacy'),
+      comment: row['comment'] as String? ?? '',
+      commentStatus: BidetStatus.fromId(row['comment_status'] as String?),
     );
   }
 }
+
+/// Someone's comment on a bidet, with the scores they gave it.
+@immutable
+class Review {
+  const Review({
+    required this.id,
+    required this.bidetId,
+    required this.placeName,
+    required this.rating,
+    required this.createdAt,
+    this.author = 'Someone',
+    this.helpfulCount = 0,
+    this.helpfulByMe = false,
+    this.isMine = false,
+  });
+
+  final String id;
+  final String bidetId;
+  final String placeName;
+  final String author;
+  final BidetRating rating;
+  final DateTime createdAt;
+  final int helpfulCount;
+  final bool helpfulByMe;
+  final bool isMine;
+
+  String get comment => rating.comment;
+
+  Review withHelpful(bool on) => on == helpfulByMe
+      ? this
+      : Review(
+          id: id,
+          bidetId: bidetId,
+          placeName: placeName,
+          author: author,
+          rating: rating,
+          createdAt: createdAt,
+          isMine: isMine,
+          helpfulByMe: on,
+          helpfulCount: helpfulCount + (on ? 1 : -1),
+        );
+
+  factory Review.fromMap(Map<String, dynamic> row) => Review(
+        id: row['id'].toString(),
+        bidetId: row['bidet_id'].toString(),
+        placeName: row['place_name'] as String? ?? '',
+        author: row['username'] as String? ?? 'Someone',
+        rating: BidetRating.fromMap(row),
+        createdAt: DateTime.tryParse(row['commented_at']?.toString() ?? '') ??
+            DateTime.now(),
+        helpfulCount: (row['helpful_count'] as num?)?.toInt() ?? 0,
+        helpfulByMe: row['helpful_by_me'] == true,
+        isMine: row['is_mine'] == true,
+      );
+}
+
+typedef Contributor = ({String name, int bidets, int reviews});
 
 /// How the map corrects itself: the app catalogues physical things that close
 /// and break.

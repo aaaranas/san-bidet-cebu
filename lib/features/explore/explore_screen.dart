@@ -14,6 +14,7 @@ import '../../state/location_controller.dart';
 import '../../widgets/bidet_bits.dart';
 import '../../widgets/brand.dart';
 import '../../widgets/common.dart';
+import '../../widgets/motion.dart';
 import '../map/layers_sheet.dart';
 import 'bidet_map.dart';
 import 'explore_controls.dart';
@@ -231,6 +232,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
         }),
       );
 
+  Widget _preview(Result selected) => SpringIn(
+        key: ValueKey(selected.bidet.id),
+        from: const Offset(0, 90),
+        scale: 0.92,
+        child: BidetPreview(selected, onClose: _deselect),
+      );
+
   Widget _header(List<Result> results) => ResultsHeader(
         count: results.length,
         query: _query,
@@ -337,7 +345,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         constraints: const BoxConstraints(maxWidth: 480),
                         child: _focusStop(
                           2,
-                          BidetPreview(selected, onClose: _deselect),
+                          _preview(selected),
                         ),
                       ),
                     ),
@@ -396,7 +404,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 bottom: Insets.md,
                 child: _focusStop(
                   2,
-                  BidetPreview(selected, onClose: _deselect),
+                  _preview(selected),
                 ),
               )
             else
@@ -509,7 +517,7 @@ class BidetPreview extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(top: Insets.sm),
-                    child: TypeBadge(b.type),
+                    child: Hero(tag: 'badge-${b.id}', child: TypeBadge(b.type)),
                   ),
                   const SizedBox(width: Insets.md),
                   Expanded(

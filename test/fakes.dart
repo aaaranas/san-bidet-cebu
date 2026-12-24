@@ -186,10 +186,59 @@ class FakeBidetRepository implements BidetRepository {
     return myRatings.keys.toSet();
   }
 
+  final List<Review> reviews = [];
+  final List<Review> pendingReviews = [];
+  List<Contributor> contributors = const [];
+
   @override
   Future<void> rate(String bidetId, BidetRating rating) async {
     await _call('rate');
     myRatings[bidetId] = rating;
+    if (rating.comment.isEmpty) return;
+    pendingReviews.add(Review(
+      id: 'mine-$bidetId',
+      bidetId: bidetId,
+      placeName: rows.firstWhere((b) => b.id == bidetId).placeName,
+      author: 'tester',
+      rating: rating,
+      createdAt: DateTime.now(),
+      isMine: true,
+    ));
+  }
+
+  @override
+  Future<List<Review>> fetchReviews({String? bidetId}) async {
+    await _call('fetchReviews');
+    return [
+      for (final r in reviews)
+        if (bidetId == null || r.bidetId == bidetId) r,
+    ];
+  }
+
+  @override
+  Future<List<Review>> fetchPendingReviews() async {
+    await _call('fetchPendingReviews');
+    return [...pendingReviews];
+  }
+
+  @override
+  Future<void> setHelpful(String reviewId, bool helpful) async {
+    await _call('setHelpful');
+    final i = reviews.indexWhere((r) => r.id == reviewId);
+    reviews[i] = reviews[i].withHelpful(helpful);
+  }
+
+  @override
+  Future<void> moderateReview(Review review, {required bool approve}) async {
+    await _call('moderateReview');
+    pendingReviews.removeWhere((r) => r.id == review.id);
+    if (approve) reviews.insert(0, review);
+  }
+
+  @override
+  Future<List<Contributor>> fetchTopContributors() async {
+    await _call('fetchTopContributors');
+    return contributors;
   }
 
   @override

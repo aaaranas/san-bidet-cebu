@@ -10,6 +10,9 @@ import '../../domain/relative_time.dart';
 import '../../services/place_actions.dart';
 import '../../widgets/bidet_bits.dart';
 import '../../widgets/common.dart';
+import '../../widgets/motion.dart';
+import '../../widgets/water.dart';
+import '../community/review_card.dart';
 import '../map/base_map.dart';
 import 'feedback_sheets.dart';
 
@@ -25,6 +28,9 @@ class BidetDetailScreen extends StatefulWidget {
 class _BidetDetailScreenState extends State<BidetDetailScreen> {
   Bidet? _bidet;
   BidetRating? _myRating;
+
+  /// Null until loaded, or if they could not be.
+  List<Review>? _reviews;
   bool _failed = false;
   bool _confirming = false;
 
@@ -49,6 +55,12 @@ class _BidetDetailScreenState extends State<BidetDetailScreen> {
       }
     } catch (_) {
       if (mounted) setState(() => _failed = true);
+    }
+    try {
+      final reviews = await repo.fetchReviews(bidetId: widget.bidetId);
+      if (mounted) setState(() => _reviews = reviews);
+    } catch (_) {
+      // Worth no error on a page that is useful without them.
     }
     if (!signedIn) return;
     try {
@@ -80,7 +92,10 @@ class _BidetDetailScreenState extends State<BidetDetailScreen> {
     if (rating == null || !mounted) return;
     final repo = context.repo;
     await _attempt(() => repo.rate(widget.bidetId, rating),
-        done: 'Thanks. Your rating is saved.');
+        done: rating.comment.isEmpty || rating.comment == _myRating?.comment
+            ? 'Thanks. Your rating is saved.'
+            : 'Thanks. Your scores count now. A moderator will check your '
+                'comment first.');
   }
 
   Future<void> _confirm() async {
@@ -197,6 +212,12 @@ class _BidetDetailScreenState extends State<BidetDetailScreen> {
         _Freshness(bidet, busy: _confirming, onConfirm: _confirm),
         const SizedBox(height: Insets.xl),
         _Ratings(bidet, mine: _myRating, onRate: _rate),
+        _Reviews(
+          _reviews ?? const [],
+          mine: _myRating,
+          onNeedAccount: () =>
+              _requireAccount('Sign in to say a review helped.'),
+        ),
         const SizedBox(height: Insets.xl),
       ],
       SpotMap(
@@ -311,9 +332,18 @@ class _Headline extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: Text(bidet.placeName, style: context.texts.headlineMedium),
+        Row(
+          children: [
+            Hero(tag: 'badge-${bidet.id}', child: TypeBadge(bidet.type, size: 52)),
+            const SizedBox(width: Insets.md),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child:
+                    Text(bidet.placeName, style: context.texts.headlineMedium),
+              ),
+            ),
+          ],
         ),
         if (bidet.floor.isNotEmpty) ...[
           const SizedBox(height: Insets.xs),
@@ -450,12 +480,32 @@ class _Ratings extends StatelessWidget {
           Text('No ratings yet. Yours would be the first.',
               style: context.texts.bodyMedium)
         else ...[
-          Text(
-            '${bidet.rating.toStringAsFixed(1)} of 5 from '
-            '$n rating${n == 1 ? '' : 's'}',
-            style: context.texts.bodyMedium,
+          const SizedBox(height: Insets.sm),
+          Row(
+            children: [
+              WaterOrb(level: bidet.rating / 5, size: 124),
+              const SizedBox(width: Insets.xl),
+              Expanded(
+                child: MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      RollingNumber(
+                        bidet.rating,
+                        decimals: 1,
+                        style: context.texts.displaySmall
+                            ?.copyWith(fontSize: 52, height: 1),
+                      ),
+                      const SizedBox(height: Insets.xs),
+                      Text('of 5, from $n rating${n == 1 ? '' : 's'}',
+                          style: context.texts.bodyMedium),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: Insets.md),
+          const SizedBox(height: Insets.lg),
           for (final (label, value) in [
             ('Cleanliness', bidet.cleanlinessRating),
             ('Water pressure', bidet.pressureRating),
@@ -478,11 +528,18 @@ class _Ratings extends StatelessWidget {
                     ),
                     const SizedBox(height: Insets.xs),
                     ExcludeSemantics(
-                      child: LinearProgressIndicator(
-                        value: value / 5,
-                        minHeight: 6,
-                        borderRadius: BorderRadius.circular(3),
-                        backgroundColor: context.colors.surfaceContainerHighest,
+                      child: TweenAnimationBuilder(
+                        tween: Tween(begin: 0.0, end: value / 5),
+                        duration: context.motion(1100),
+                        curve: Curves.easeOutQuart,
+                        builder: (context, v, _) => LinearProgressIndicator(
+                          value: v,
+                          minHeight: 8,
+                          borderRadius: BorderRadius.circular(4),
+                          color: context.palette.spray,
+                          backgroundColor:
+                              context.colors.surfaceContainerHighest,
+                        ),
                       ),
                     ),
                   ],
@@ -491,6 +548,70 @@ class _Ratings extends StatelessWidget {
             ),
         ],
       ],
+    );
+  }
+}
+
+class _Reviews extends StatefulWidget {
+  const _Reviews(this.reviews, {required this.mine, required this.onNeedAccount});
+
+  final List<Review> reviews;
+  final BidetRating? mine;
+  final VoidCallback onNeedAccount;
+
+  @override
+  State<_Reviews> createState() => _ReviewsState();
+}
+
+class _ReviewsState extends State<_Reviews> {
+  static const _short = 3;
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reviews = widget.reviews;
+    final mine = widget.mine;
+    final waiting = mine != null &&
+        mine.comment.isNotEmpty &&
+        mine.commentStatus != BidetStatus.approved;
+    if (reviews.isEmpty && !waiting) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: Insets.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionTitle(
+              reviews.isEmpty ? 'Reviews' : 'Reviews (${reviews.length})'),
+          const SizedBox(height: Insets.md),
+          if (waiting)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Insets.md),
+              child: Notice(
+                tone: mine.commentStatus == BidetStatus.pending
+                    ? Tone.caution
+                    : Tone.neutral,
+                title: mine.commentStatus == BidetStatus.pending
+                    ? 'Your comment is waiting for a moderator'
+                    : 'A moderator did not publish your comment',
+                message: mine.comment,
+              ),
+            ),
+          for (final r in _all ? reviews : reviews.take(_short))
+            Padding(
+              padding: const EdgeInsets.only(bottom: Insets.md),
+              child: ReviewCard(
+                r,
+                key: ValueKey(r.id),
+                onNeedAccount: widget.onNeedAccount,
+              ),
+            ),
+          if (!_all && reviews.length > _short)
+            OutlinedButton(
+              onPressed: () => setState(() => _all = true),
+              child: Text('Show all ${reviews.length} reviews'),
+            ),
+        ],
+      ),
     );
   }
 }

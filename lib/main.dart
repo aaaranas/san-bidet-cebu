@@ -11,6 +11,7 @@ import 'core/app_config.dart';
 import 'core/ui.dart';
 import 'data/auth_repository.dart';
 import 'data/bidet_repository.dart';
+import 'widgets/water.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,13 +39,14 @@ Future<void> main() async {
   // button that few people would find. Turn it on from the start.
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
 
-  final (_, prefs, _) = await (
+  final (_, prefs, _, _) = await (
     Supabase.initialize(
       url: AppConfig.supabaseUrl,
       anonKey: AppConfig.supabaseAnonKey,
     ),
     SharedPreferences.getInstance(),
     AppTheme.loadFonts(),
+    Water.load(),
   ).wait;
   final client = Supabase.instance.client;
 

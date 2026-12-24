@@ -8,6 +8,7 @@ import '../../data/bidet_repository.dart';
 import '../../data/models/bidet.dart';
 import '../../widgets/bidet_bits.dart';
 import '../../widgets/common.dart';
+import '../../widgets/water.dart';
 
 /// The user's own page: what they have added and where each one stands.
 class AccountScreen extends StatelessWidget {
@@ -38,6 +39,7 @@ class _SignedOut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => EmptyState(
+        art: const WaterOrb(level: 0.62, size: 132),
         icon: Icons.volunteer_activism_outlined,
         title: 'Help map Cebu',
         message: 'You can browse, save and get directions without an account. '
@@ -179,6 +181,14 @@ class _ContributionsState extends State<_Contributions> {
                   ],
                 ),
                 const SizedBox(height: Insets.xl),
+                if (widget.user.isAdmin && !context.isWide) ...[
+                  OutlinedButton.icon(
+                    onPressed: () => context.go(Routes.review),
+                    icon: const Icon(Icons.fact_check_outlined),
+                    label: const Text('Review submissions'),
+                  ),
+                  const SizedBox(height: Insets.xl),
+                ],
                 SectionTitle(
                   'Bidets you added',
                   trailing: TextButton.icon(

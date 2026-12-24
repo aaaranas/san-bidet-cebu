@@ -173,8 +173,11 @@ class EmptyState extends StatelessWidget {
     required this.title,
     this.message,
     this.action,
+    this.art,
   });
 
+  /// Shown in place of the icon.
+  final Widget? art;
   final IconData icon;
   final String title;
   final String? message;
@@ -189,12 +192,13 @@ class EmptyState extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircleAvatar(
-                  radius: 32,
-                  backgroundColor: context.colors.primaryContainer,
-                  foregroundColor: context.colors.onPrimaryContainer,
-                  child: Icon(icon, size: 30),
-                ),
+                art ??
+                    CircleAvatar(
+                      radius: 32,
+                      backgroundColor: context.colors.primaryContainer,
+                      foregroundColor: context.colors.onPrimaryContainer,
+                      child: Icon(icon, size: 30),
+                    ),
                 const SizedBox(height: Insets.lg),
                 Text(
                   title,
@@ -300,14 +304,20 @@ class StarInput extends StatelessWidget {
                   IconButton(
                     key: ValueKey('$label-$i'),
                     onPressed: () => onChanged(i),
-                    icon: Icon(
-                      i <= value
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      size: 30,
-                      color: i <= value
-                          ? context.palette.star
-                          : context.colors.outline,
+                    icon: AnimatedScale(
+                      scale: i <= value ? 1.1 : 0.9,
+                      // One after another, like filling up.
+                      duration: context.motion(260 + i * 60),
+                      curve: Curves.elasticOut,
+                      child: Icon(
+                        i <= value
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        size: 30,
+                        color: i <= value
+                            ? context.palette.star
+                            : context.colors.outline,
+                      ),
                     ),
                   ),
               ],

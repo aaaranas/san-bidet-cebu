@@ -5,6 +5,7 @@ import '../../core/ui.dart';
 import '../../data/models/bidet.dart';
 import '../../domain/bidet_query.dart';
 import '../../domain/geo.dart';
+import '../../widgets/motion.dart';
 import '../map/base_map.dart';
 import '../map/map_style.dart';
 
@@ -177,11 +178,23 @@ class _Pins extends StatelessWidget {
             onTap: () => onSelect(b),
             child: Opacity(
               opacity: closed && !selected ? 0.65 : 1,
-              child: PinShape(
-                size: size,
-                icon: iconForType(b.type),
-                color: selected ? c.inverseSurface : context.palette.forType(b.type),
-                foreground: selected ? c.onInverseSurface : c.surface,
+              child: SpringIn(
+                // Its own identity, so choosing a pin makes it bounce.
+                key: ValueKey(selected),
+                once: selected ? null : 'pin-${b.id}',
+                from: const Offset(0, -24),
+                scale: 0.5,
+                child: _Ripples(
+                  show: selected,
+                  child: PinShape(
+                    size: size,
+                    icon: iconForType(b.type),
+                    color: selected
+                        ? c.inverseSurface
+                        : context.palette.forType(b.type),
+                    foreground: selected ? c.onInverseSurface : c.surface,
+                  ),
+                ),
               ),
             ),
           ),
@@ -227,4 +240,55 @@ class _ClusterDot extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Rings spreading on the ground from the tip of a pin just chosen.
+class _Ripples extends StatelessWidget {
+  const _Ripples({required this.show, required this.child});
+
+  final bool show;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => !show || context.motion() == Duration.zero
+      ? child
+      : TweenAnimationBuilder(
+          tween: Tween(begin: 0.0, end: 1.0),
+          duration: const Duration(milliseconds: 2400),
+          child: child,
+          builder: (context, t, child) => CustomPaint(
+            painter: _RipplePainter(t, context.palette.spray),
+            child: child,
+          ),
+        );
+}
+
+class _RipplePainter extends CustomPainter {
+  const _RipplePainter(this.t, this.color);
+
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var ring = 0; ring < 3; ring++) {
+      final age = (t * 1.6 - ring * 0.3).clamp(0.0, 1.0);
+      if (age == 0 || age == 1) continue;
+      final width = 12 + 110 * Curves.easeOutCubic.transform(age);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(size.width / 2, size.height),
+          width: width,
+          height: width * 0.42,
+        ),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4 * (1 - age) + 0.5
+          ..color = color.withValues(alpha: 0.85 * (1 - age)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RipplePainter old) => old.t != t || old.color != color;
 }

@@ -1,6 +1,7 @@
 import '../../core/ui.dart';
 import '../../data/models/bidet.dart';
 import '../../widgets/common.dart';
+import '../../widgets/water.dart';
 
 Future<BidetRating?> showRatingSheet(BuildContext context, BidetRating? current) =>
     _show(context, _RatingSheet(current));
@@ -52,14 +53,45 @@ class _RatingSheetState extends State<_RatingSheet> {
       v?.round() ?? 0,
   ];
 
+  late final _comment = TextEditingController(text: widget.current?.comment);
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final complete = _scores.every((s) => s > 0);
+    final given = _scores.where((s) => s > 0);
+    final average =
+        given.isEmpty ? 0.0 : given.reduce((a, b) => a + b) / given.length;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('How was it?', style: context.texts.titleLarge),
+        Row(
+          children: [
+            // Fills as the stars are tapped.
+            WaterOrb(level: average / 5, size: 88),
+            const SizedBox(width: Insets.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('How was it?', style: context.texts.headlineSmall),
+                  Text(
+                    given.isEmpty
+                        ? 'Tap the stars to fill it up.'
+                        : '${average.toStringAsFixed(1)} of 5 so far',
+                    style: context.texts.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: Insets.md),
         for (var i = 0; i < 4; i++)
           StarInput(
@@ -68,6 +100,19 @@ class _RatingSheetState extends State<_RatingSheet> {
             onChanged: (v) => setState(() => _scores[i] = v),
           ),
         const SizedBox(height: Insets.lg),
+        TextField(
+          controller: _comment,
+          minLines: 2,
+          maxLines: 5,
+          maxLength: 500,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'What should others know? (optional)',
+            helperText: 'Shown with your username once a moderator has '
+                'checked it.',
+          ),
+        ),
+        const SizedBox(height: Insets.md),
         FilledButton(
           onPressed: complete
               ? () => Navigator.pop(
@@ -77,6 +122,7 @@ class _RatingSheetState extends State<_RatingSheet> {
                       pressure: _scores[1].toDouble(),
                       accessibility: _scores[2].toDouble(),
                       privacy: _scores[3].toDouble(),
+                      comment: _comment.text.trim(),
                     ),
                   )
               : null,

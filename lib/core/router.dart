@@ -7,6 +7,7 @@ import '../features/auth/reset_password_screen.dart';
 import '../features/auth/signup_screen.dart';
 import '../features/bidet/bidet_detail_screen.dart';
 import '../features/bidet/bidet_form_screen.dart';
+import '../features/community/community_screen.dart';
 import '../features/explore/explore_screen.dart';
 import '../features/saved/saved_screen.dart';
 import '../features/shell/app_shell.dart';
@@ -17,6 +18,7 @@ import 'ui.dart';
 abstract final class Routes {
   static const explore = '/';
   static const saved = '/saved';
+  static const community = '/community';
   static const you = '/you';
   static const review = '/review';
   static const add = '/add';
@@ -89,6 +91,7 @@ GoRouter buildRouter(SessionController session, {String? initialLocation}) {
           branch(Routes.saved, const SavedScreen()),
           branch(Routes.you, const AccountScreen()),
           branch(Routes.review, const ReviewScreen()),
+          branch(Routes.community, const CommunityScreen()),
         ],
       ),
       GoRoute(path: Routes.add, builder: (_, __) => const BidetFormScreen()),

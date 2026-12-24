@@ -1,6 +1,9 @@
+// ignore: deprecated_member_use
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:google_fonts/google_fonts.dart';
 
 import '../data/models/bidet.dart';
+import '../widgets/motion.dart';
 import 'ui.dart';
 
 /// Spacing scale.
@@ -193,6 +196,16 @@ abstract final class AppTheme {
     return base.copyWith(
       textTheme: text,
       extensions: [palette],
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: LiftPageTransitions(),
+          TargetPlatform.windows: LiftPageTransitions(),
+          TargetPlatform.linux: LiftPageTransitions(),
+          TargetPlatform.macOS: LiftPageTransitions(),
+          // Keeps the swipe back that people expect there.
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
       dividerTheme: DividerThemeData(color: c.outlineVariant, space: 1),
       appBarTheme: AppBarTheme(
         backgroundColor: c.surface,

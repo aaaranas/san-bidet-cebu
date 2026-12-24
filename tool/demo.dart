@@ -17,6 +17,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:san_bidet_cebu/app.dart';
 import 'package:san_bidet_cebu/core/theme.dart';
 import 'package:san_bidet_cebu/data/models/bidet.dart';
+import 'package:san_bidet_cebu/widgets/water.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/fakes.dart';
@@ -27,7 +28,7 @@ Future<void> main() async {
   usePathUrlStrategy();
   SemanticsBinding.instance.ensureSemantics();
 
-  await AppTheme.loadFonts();
+  await (AppTheme.loadFonts(), Water.load()).wait;
 
   final repo = FakeBidetRepository(_places())
     ..reports.add(
@@ -39,7 +40,17 @@ Future<void> main() async {
         note: 'The hose has been missing since last week.',
         reporter: 'demo_reporter',
       ),
-    );
+    )
+    ..reviews.addAll(_reviews())
+    ..pendingReviews.add(
+      _review('p1', 'colon', 'Colon Street arcade', 'demo_kim', 3, 1,
+          'The tabo is there but bring your own soap.'),
+    )
+    ..contributors = const [
+      (name: 'demo_ana', bidets: 14, reviews: 9),
+      (name: 'demo_ben', bidets: 8, reviews: 12),
+      (name: 'demo_kim', bidets: 5, reviews: 3),
+    ];
 
   runApp(
     SanBidetApp(
@@ -57,6 +68,35 @@ Future<void> main() async {
     ),
   );
 }
+
+Review _review(String id, String bidetId, String place, String author,
+        double score, int daysAgo, String comment, [int helpful = 0]) =>
+    Review(
+      id: id,
+      bidetId: bidetId,
+      placeName: place,
+      author: author,
+      rating: BidetRating(
+        cleanliness: score,
+        pressure: score,
+        accessibility: score,
+        privacy: score,
+        comment: comment,
+      ),
+      createdAt: DateTime.now().subtract(Duration(days: daysAgo)),
+      helpfulCount: helpful,
+    );
+
+List<Review> _reviews() => [
+      _review('v1', 'ayala', 'Ayala Center Cebu', 'demo_ana', 5, 0,
+          'Strong pressure and cleaned every hour. The last stall has hooks for bags.', 12),
+      _review('v2', 'airport', 'Mactan–Cebu International Airport', 'demo_ben', 4.5,
+          2, 'Heated seat, and never a queue past the second gate.', 8),
+      _review('v3', 'fuente', 'Fuente Osmeña Circle', 'demo_kim', 2.5, 4,
+          'Fine in a pinch. Bring tissue and coins.', 5),
+      _review('v4', 'ayala', 'Ayala Center Cebu', 'demo_ben', 4, 9,
+          'Busy on weekends, quiet before noon.', 2),
+    ];
 
 List<Bidet> _places() {
   final now = DateTime.now();

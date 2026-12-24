@@ -11,6 +11,7 @@ import 'package:san_bidet_cebu/features/explore/explore_screen.dart';
 import 'package:san_bidet_cebu/features/map/base_map.dart';
 import 'package:san_bidet_cebu/features/map/map_style.dart';
 import 'package:san_bidet_cebu/widgets/bidet_bits.dart';
+import 'package:san_bidet_cebu/widgets/water.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
@@ -22,6 +23,7 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
     WidgetController.hitTestWarningShouldBeFatal = true;
     await AppTheme.loadFonts();
+    await Water.load();
   });
 
   late FakeBidetRepository repo;
@@ -57,7 +59,11 @@ void main() {
     String at = '/',
     Size size = const Size(400, 860),
     double textScale = 1,
+    bool stillness = true,
   }) async {
+    // Ambient water never settles, so most tests ask for reduced motion.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        FakeAccessibilityFeatures(disableAnimations: stillness);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -340,6 +346,92 @@ void main() {
       expect(row.floor, '5th floor');
       expect(row.status, BidetStatus.pending);
       expect(find.text('Fix and resend'), findsNothing);
+    });
+  });
+
+  group('Community', () {
+    Review review(String id, {String bidetId = 'near', bool mine = false}) =>
+        Review(
+          id: id,
+          bidetId: bidetId,
+          placeName: 'Ayala Center',
+          author: 'maria',
+          rating: const BidetRating(
+            cleanliness: 5,
+            pressure: 4,
+            accessibility: 4,
+            privacy: 5,
+            comment: 'Strong hose, bring tissue',
+          ),
+          createdAt: DateTime.now(),
+          helpfulCount: 2,
+          isMine: mine,
+        );
+
+    testWidgets('anyone can read, voting needs an account', (tester) async {
+      repo.reviews.add(review('r1'));
+      repo.contributors = const [(name: 'maria', bidets: 3, reviews: 1)];
+      await open(tester, at: '/community');
+      expect(find.text('3 bidets added, 1 review'), findsOneWidget);
+      expect(find.text('Carbon Market'), findsOneWidget, reason: 'unrated');
+      await tapText(tester, 'Helpful (2)');
+      expect(repo.calls, isNot(contains('setHelpful')));
+      expect(find.text('Sign in to say a review helped.'), findsOneWidget);
+      await tapText(tester, 'Strong hose, bring tissue');
+      expect(find.text('Good to know'), findsOneWidget);
+    });
+
+    testWidgets('a vote counts once and is undone if refused', (tester) async {
+      auth = FakeAuthRepository(user: FakeAuthRepository.member);
+      repo.reviews.add(review('r1'));
+      await open(tester, at: '/community');
+      await tapText(tester, 'Helpful (2)');
+      expect(find.text('Helpful (3)'), findsOneWidget);
+      repo.failWith = const BidetFailure('No.');
+      await tapText(tester, 'Helpful (3)');
+      expect(find.text('Helpful (3)'), findsOneWidget);
+      expect(find.text('No.'), findsOneWidget);
+    });
+
+    testWidgets('a comment goes to a moderator, then public', (tester) async {
+      auth = FakeAuthRepository(user: FakeAuthRepository.member);
+      await open(tester, at: '/bidet/near');
+      await tapText(tester, 'Rate it');
+      for (final l in ['Cleanliness', 'Water pressure', 'Ease of access', 'Privacy']) {
+        await tester.tap(find.byKey(ValueKey('$l-5')));
+        await tester.pump();
+      }
+      await tester.enterText(find.byType(TextField), 'Spotless');
+      await tapText(tester, 'Save rating');
+      expect(find.text('Your comment is waiting for a moderator'), findsOneWidget);
+      expect(repo.reviews, isEmpty);
+
+      auth = FakeAuthRepository(user: FakeAuthRepository.moderator);
+      await open(tester, at: '/review');
+      await tapText(tester, 'Comments (1)');
+      await tapText(tester, 'Publish');
+      expect(repo.reviews.single.comment, 'Spotless');
+      expect(find.text('No comments to check'), findsOneWidget);
+    });
+
+    testWidgets('water comes to rest away from the community page',
+        (tester) async {
+      await open(tester, stillness: false);
+      // Would time out if the button or the pins never came to rest.
+      await open(tester, at: '/bidet/near', stillness: false);
+      expect(find.byType(WaterOrb), findsOneWidget);
+    });
+
+    testWidgets('fits large text on a small phone', (tester) async {
+      final semantics = tester.ensureSemantics();
+      repo.reviews.add(review('r1'));
+      repo.contributors = const [(name: 'maria', bidets: 3, reviews: 1)];
+      await open(tester,
+          at: '/community', size: const Size(320, 640), textScale: 2);
+      expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      semantics.dispose();
     });
   });
 
