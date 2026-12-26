@@ -6,7 +6,7 @@ import '../../domain/relative_time.dart';
 import '../../widgets/common.dart';
 import '../../widgets/motion.dart';
 
-/// First letter of a name, in place of a picture.
+/// First letter of a name, on a pastel that stays the same for that person.
 class Initial extends StatelessWidget {
   const Initial(this.name, {super.key, this.radius = 20});
 
@@ -15,15 +15,23 @@ class Initial extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const tones = [
+      AppPalette.apricot,
+      AppPalette.lilac,
+      AppPalette.sage,
+      AppPalette.rose,
+      AppPalette.butter,
+    ];
+    final color = tones[name.codeUnits.fold(0, (a, b) => a + b) % tones.length];
     return ExcludeSemantics(
       child: CircleAvatar(
         radius: radius,
-        backgroundColor: context.colors.primaryContainer,
+        backgroundColor: color,
         child: Text(
           name.isEmpty ? '?' : name.characters.first.toUpperCase(),
           textScaler: TextScaler.noScaling,
           style: context.texts.titleMedium?.copyWith(
-            color: context.colors.onPrimaryContainer,
+            color: AppPalette.ink,
             fontSize: radius * 0.85,
           ),
         ),
@@ -187,7 +195,7 @@ class ScorePill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.star_rounded, size: 20, color: context.colors.onSurface),
+              Icon(Icons.star_rounded, size: 20, color: context.palette.star),
               const SizedBox(width: 3),
               Text(score.toStringAsFixed(1), style: context.texts.titleMedium),
             ],

@@ -220,14 +220,14 @@ class _Profile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget stat(int n, String label) => MergeSemantics(
+    Widget stat(int n, String label, Color color) => MergeSemantics(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               RollingNumber(
                 n.toDouble(),
                 style: context.texts.displaySmall
-                    ?.copyWith(color: Colors.white),
+                    ?.copyWith(color: color),
               ),
               Text(label,
                   style: context.texts.labelMedium?.copyWith(color: AppPalette.onDock)),
@@ -252,8 +252,8 @@ class _Profile extends StatelessWidget {
             spacing: Insets.xxl,
             runSpacing: Insets.md,
             children: [
-              stat(live ?? 0, 'on the map'),
-              stat(rated, 'rated'),
+              stat(live ?? 0, 'on the map', AppPalette.apricot),
+              stat(rated, 'rated', AppPalette.butter),
             ],
           ),
           const SizedBox(height: Insets.lg),

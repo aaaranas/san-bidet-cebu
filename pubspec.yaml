@@ -1,7 +1,7 @@
 name: san_bidet_cebu
 description: "Find, share and review public bidets across Cebu."
 publish_to: 'none'
-version: 2.1.0+7
+version: 2.2.0+8
 
 environment:
   sdk: ^3.9.2
@@ -38,6 +38,7 @@ flutter:
   assets:
     - assets/brand/
     - assets/fonts/OFL-Funnel.txt
+    - assets/fonts/OFL-YoungSerif.txt
   fonts:
     # Built by tool/brand/build_font.py.
     - family: Funnel Display
@@ -56,5 +57,4 @@ flutter:
     # The wordmark only.
     - family: SanBidet
       fonts:
-        - asset: assets/fonts/SanBidet-ExtraBold.ttf
-          weight: 800
+        - asset: assets/fonts/SanBidet-Regular.ttf

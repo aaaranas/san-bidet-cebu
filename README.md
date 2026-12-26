@@ -135,15 +135,17 @@ offers everything the map does.
 
 ## Brand
 
-- **Colour:** none. The app is black, white and grey (`lib/core/theme.dart`);
-  weight, icons and words carry the meaning. Red is for errors and deleting only.
-  The Google logo, photos and the map styles people pick keep their own colours.
+- **Colour:** black, white and grey, with warm pastels for the details: scores
+  and pins by bidet type, stars, people and states (`AppPalette` in
+  `lib/core/theme.dart`). Main actions are always black or white. Red is for
+  errors and deleting only.
 - **Type:** Funnel Display for headings and figures, Funnel Sans for reading.
   Both ship in `assets/fonts`.
-- **Name:** always the `Wordmark` widget. Its font, `SanBidet`, is Funnel
-  Display with a water drop on the i, and is for the name only.
-- **Icon:** `tool/brand/mark.svg` is the master, a "b" holding a drop. The Android
-  vector icons repeat its paths, and the PNG and ICO files are rendered from it.
+- **Name:** always the `Wordmark` widget, set in Young Serif. That font is for the
+  name only.
+- **Icon:** `tool/brand/mark.svg` is the master, the b of the name with its bowl
+  filled. The Android vector icons repeat its paths, and the PNG and ICO files are
+  rendered from it.
 - `tool/brand/build_font.py` builds every font file, and adds the peso sign that
   Funnel lacks.
 

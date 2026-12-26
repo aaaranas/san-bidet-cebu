@@ -17,8 +17,8 @@ class BrandMark extends StatelessWidget {
       );
 }
 
-/// The name in the brand font, whose i is dotted with a water drop. That font
-/// is for the name only.
+/// The name in the brand font, a warm serif. That font is for the name
+/// only.
 class Wordmark extends StatelessWidget {
   const Wordmark({super.key, this.size = 28});
 
@@ -30,13 +30,12 @@ class Wordmark extends StatelessWidget {
         label: 'SanBidet Cebu',
         excludeSemantics: true,
         child: Text(
-          'sanbidet cebu',
+          'SanBidet Cebu',
           style: TextStyle(
             fontFamily: 'SanBidet',
-            fontWeight: FontWeight.w800,
             fontSize: size,
             height: 1.25,
-            letterSpacing: size * -0.022,
+            letterSpacing: size * -0.015,
             color: context.colors.onSurface,
           ),
         ),

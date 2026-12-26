@@ -1,11 +1,12 @@
 """Builds the fonts in assets/fonts from the Funnel family (SIL Open Font
 License, https://github.com/Dicotype/Funnel).
 
-Adds the peso sign, which Funnel lacks, and makes the wordmark font, whose i is
-dotted with a water drop.
+Adds the peso sign, which Funnel lacks. The wordmark font is Young Serif (same
+license, https://github.com/noirblancrouge/YoungSerif) cut down to the name.
 
     pip install fonttools
-    python tool/brand/build_font.py FunnelDisplay[wght].ttf FunnelSans[wght].ttf
+    python tool/brand/build_font.py FunnelDisplay[wght].ttf FunnelSans[wght].ttf \
+        YoungSerif-Regular.ttf
 """
 import sys
 
@@ -43,19 +44,6 @@ def replay(pen, parts):
             getattr(pen, op)(*args)
 
 
-def drop(pen, cx, bottom, width):
-    r = width / 2
-    cy = bottom + r
-    k = r * 0.4142
-    p = lambda x, y: (round(cx + x), round(cy + y))
-    pen.moveTo(p(0, r * 2.35))
-    pen.qCurveTo(p(r * 0.2, r * 2.35), p(r, r * 0.8), p(r, 0))
-    pen.qCurveTo(p(r, -k), p(k, -r), p(0, -r))
-    pen.qCurveTo(p(-k, -r), p(-r, -k), p(-r, 0))
-    pen.qCurveTo(p(-r, r * 0.8), p(-r * 0.2, r * 2.35), p(0, r * 2.35))
-    pen.closePath()
-
-
 def set_glyph(font, name, pen, advance):
     font["glyf"][name] = pen.glyph()
     font["glyf"][name].recalcBounds(font["glyf"])
@@ -85,26 +73,18 @@ def add_peso(font):
             table.cmap[PESO] = "peso"
 
 
-def drop_dots(font):
-    for char in "ij":
-        name = font.getBestCmap()[ord(char)]
-        parts = sorted(contours(font, name), key=lambda c: bounds(c)[1])
-        dot = bounds(parts.pop())
-        pen = TTGlyphPen(None)
-        replay(pen, parts)
-        drop(pen, (dot[0] + dot[2]) / 2, dot[1] - 6, (dot[2] - dot[0]) * 1.18)
-        set_glyph(font, name, pen, font["hmtx"][name][0])
-
-
 def build(source, family, style, weight, wordmark=False):
-    font = instantiateVariableFont(TTFont(source), {"wght": weight})
+    font = TTFont(source)
+    if "fvar" in font:
+        font = instantiateVariableFont(font, {"wght": weight})
     options = subset.Options(layout_features=["*"], hinting=False)
     options.name_IDs = ["*"]
     subsetter = subset.Subsetter(options)
     latin = [*range(0x20, 0x7F), *range(0xA0, 0x180), *range(0x2010, 0x2040)]
-    subsetter.populate(unicodes=[ord(c) for c in "SanBidetsbCcu j"] if wordmark else latin)
+    subsetter.populate(unicodes=[ord(c) for c in "SanBidet Cebu"] if wordmark else latin)
     subsetter.subset(font)
-    drop_dots(font) if wordmark else add_peso(font)
+    if not wordmark:
+        add_peso(font)
     post = family.replace(" ", "") + "-" + style
     names = {1: family, 3: post, 4: f"{family} {style}", 6: post, 16: family, 17: style}
     for record in list(font["name"].names):
@@ -117,10 +97,10 @@ def build(source, family, style, weight, wordmark=False):
     print(post, len(font.getGlyphOrder()), "glyphs")
 
 
-display, sans = sys.argv[1:3]
+display, sans, serif = sys.argv[1:4]
 build(display, "Funnel Display", "Bold", 700)
 build(display, "Funnel Display", "ExtraBold", 800)
 build(sans, "Funnel Sans", "Regular", 400)
 build(sans, "Funnel Sans", "SemiBold", 600)
 build(sans, "Funnel Sans", "Bold", 700)
-build(display, "SanBidet", "ExtraBold", 800, wordmark=True)
+build(serif, "SanBidet", "Regular", 400, wordmark=True)

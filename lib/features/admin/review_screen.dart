@@ -368,7 +368,7 @@ class _QueueCard extends StatelessWidget {
                   child: SpotMap(
                     point: b.point,
                     icon: iconForType(b.type),
-                    color: context.colors.primary,
+                    color: AppPalette.forType(b.type),
                   ),
                 ),
                 if (b.imageUrl != null) ...[

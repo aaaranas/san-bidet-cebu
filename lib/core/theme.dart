@@ -26,16 +26,30 @@ abstract final class Radii {
   static const xl = 32.0;
 }
 
-/// Shades beyond Material's roles. The app is black, white and grey: what
-/// matters is told by weight, icons and words. Red, for errors and deleting,
-/// is the only colour. Contrast is checked in `test/theme_test.dart`.
+/// Colours beyond Material's roles. The app is black, white and grey. Warm
+/// pastels mark the details: scores, types, stars, people and states. They are
+/// fills under [ink], the same day and night, and never the only sign of
+/// anything. Contrast is checked in `test/theme_test.dart`.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
     required this.card,
     required this.dock,
     required this.floating,
+    required this.star,
   });
+
+  static const apricot = Color(0xFFFFC49B);
+  static const rose = Color(0xFFF9BFC6);
+  static const butter = Color(0xFFFBDF8B);
+  static const sage = Color(0xFFCBDDB4);
+  static const lilac = Color(0xFFDCC9EC);
+
+  static Color forType(BidetType type) => switch (type) {
+        BidetType.sprayHose => apricot,
+        BidetType.bidetSeat => rose,
+        BidetType.tabo => butter,
+      };
 
   static const ink = Color(0xFF0B0B0B);
 
@@ -55,16 +69,21 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// shadow does not show there.
   final Color floating;
 
+  /// Deep enough to show on a white card by day.
+  final Color star;
+
   static const light = AppPalette(
     card: Colors.white,
     dock: ink,
     floating: Colors.white,
+    star: Color(0xFFD6702F),
   );
 
   static const dark = AppPalette(
     card: Color(0xFF1B1B1B),
     dock: Color(0xFF2B2B2B),
     floating: Color(0xFF2B2B2B),
+    star: apricot,
   );
 
   @override

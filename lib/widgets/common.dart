@@ -108,11 +108,11 @@ class Notice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final accent = switch (tone) {
-      Tone.neutral => c.onSurfaceVariant,
-      Tone.positive => context.colors.onSurface,
-      Tone.caution => context.colors.onSurface,
-      Tone.danger => c.error,
+    final (back, front) = switch (tone) {
+      Tone.neutral => (c.primaryContainer, c.onPrimaryContainer),
+      Tone.positive => (AppPalette.sage, AppPalette.ink),
+      Tone.caution => (AppPalette.butter, AppPalette.ink),
+      Tone.danger => (c.errorContainer, c.error),
     };
     return Semantics(
       // Announced when it appears, so errors are not missed.
@@ -128,7 +128,10 @@ class Notice extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
+            CircleAvatar(
+              radius: 19,
+              backgroundColor: back,
+              child: Icon(
               icon ??
                   switch (tone) {
                     Tone.danger => Icons.error_outline,
@@ -136,9 +139,9 @@ class Notice extends StatelessWidget {
                     Tone.positive => Icons.check_circle_outline,
                     Tone.neutral => Icons.info_outline,
                   },
-              color: accent,
-              size: 22,
-            ),
+              color: front,
+              size: 21,
+            )),
             const SizedBox(width: Insets.md),
             Expanded(
               child: Column(
@@ -191,8 +194,8 @@ class EmptyState extends StatelessWidget {
                 art ??
                     CircleAvatar(
                       radius: 44,
-                      backgroundColor: context.palette.card,
-                      foregroundColor: context.colors.primary,
+                      backgroundColor: AppPalette.apricot,
+                      foregroundColor: AppPalette.ink,
                       child: Icon(icon, size: 40),
                     ),
                 const SizedBox(height: Insets.lg),
@@ -349,7 +352,7 @@ class StarInput extends StatelessWidget {
                             : Icons.star_outline_rounded,
                         size: 30,
                         color: i <= value
-                            ? context.colors.onSurface
+                            ? context.palette.star
                             : context.colors.outline,
                       ),
                     ),

@@ -20,6 +20,10 @@ Future<void> main() async {
       ['Funnel Display', 'Funnel Sans'],
       await rootBundle.loadString('assets/fonts/OFL-Funnel.txt'),
     );
+    yield LicenseEntryWithLineBreaks(
+      ['Young Serif'],
+      await rootBundle.loadString('assets/fonts/OFL-YoungSerif.txt'),
+    );
   });
 
   // Real paths instead of `/#/...`. Without this a shared `/bidet/<id>` link

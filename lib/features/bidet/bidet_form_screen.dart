@@ -11,6 +11,7 @@ import '../../core/ui.dart';
 import '../../data/bidet_repository.dart';
 import '../../data/models/bidet.dart';
 import '../../domain/geo.dart';
+import '../../widgets/bidet_bits.dart';
 import '../../widgets/common.dart';
 import '../map/base_map.dart';
 import 'location_picker.dart';
@@ -387,8 +388,7 @@ class _BidetFormScreenState extends State<BidetFormScreen> {
                           value: t,
                           title: Text(t.label),
                           subtitle: Text(t.hint),
-                          secondary: Icon(iconForType(t),
-                              color: context.colors.primary),
+                          secondary: TypeBadge(t),
                         )),
                     ],
                   ),

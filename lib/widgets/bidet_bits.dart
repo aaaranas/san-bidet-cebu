@@ -17,21 +17,21 @@ class TypeBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.colors.primary;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: color,
+        color: AppPalette.forType(type),
         borderRadius: BorderRadius.circular(size * 0.32),
       ),
       child: Icon(iconForType(type),
-          color: context.palette.card, size: size * 0.52),
+          color: AppPalette.ink, size: size * 0.52),
     );
   }
 }
 
-/// The score, or the type's icon until somebody has rated it.
+/// The score in the colour of its type, or the type's icon until somebody
+/// has rated it.
 class ScoreTile extends StatelessWidget {
   const ScoreTile(this.bidet, {super.key, this.size = 58});
 
@@ -47,7 +47,6 @@ class ScoreTile extends StatelessWidget {
         child: TypeBadge(bidet.type, size: size),
       );
     }
-    final on = context.palette.card;
     final score = bidet.rating.toStringAsFixed(1);
     return Semantics(
       label: 'Rated $score of 5 by ${bidet.ratingCount}',
@@ -57,7 +56,7 @@ class ScoreTile extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: context.colors.primary,
+          color: AppPalette.forType(bidet.type),
           borderRadius: BorderRadius.circular(size * 0.32),
         ),
         // Material, because it is drawn in mid-air while pages change.
@@ -67,7 +66,7 @@ class ScoreTile extends StatelessWidget {
             score,
             textScaler: TextScaler.noScaling,
             style: context.texts.headlineSmall
-                ?.copyWith(color: on, fontSize: size * 0.43),
+                ?.copyWith(color: AppPalette.ink, fontSize: size * 0.43),
           ),
         ),
       ),

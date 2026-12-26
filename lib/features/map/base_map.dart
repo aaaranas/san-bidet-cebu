@@ -247,8 +247,8 @@ class SpotMap extends StatelessWidget {
                           height: PinShape.heightFor(46),
                           alignment: Alignment.topCenter,
                           child: PinShape(
-                            color: color ?? context.colors.primary,
-                            foreground: context.palette.card,
+                            color: AppPalette.ink,
+                            foreground: color ?? AppPalette.apricot,
                             icon: icon,
                             size: 46,
                           ),

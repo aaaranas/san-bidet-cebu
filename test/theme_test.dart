@@ -20,7 +20,14 @@ void main() {
         'primary button': (c.onPrimary, c.primary),
         'text button': (c.primary, c.surface),
         'on tint': (c.onPrimaryContainer, c.primaryContainer),
-        'score': (p.card, c.primary),
+        for (final (i, pastel) in const [
+          AppPalette.apricot,
+          AppPalette.rose,
+          AppPalette.butter,
+          AppPalette.sage,
+          AppPalette.lilac,
+        ].indexed)
+          'pastel $i': (AppPalette.ink, pastel),
         'card text': (c.onSurfaceVariant, p.card),
         'closed on card': (c.error, p.card),
         'dock': (AppPalette.onDock, p.dock),
@@ -36,7 +43,8 @@ void main() {
         expect(contrast(pair.$1, pair.$2), greaterThanOrEqualTo(4.5),
             reason: what);
       });
-      // Outlines of controls need 3:1.
+      // Outlines of controls and stars need 3:1.
+      expect(contrast(p.star, p.card), greaterThanOrEqualTo(3));
       expect(contrast(c.outline, c.surface), greaterThanOrEqualTo(3));
     });
   }
