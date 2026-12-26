@@ -119,7 +119,7 @@ class _NameCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         elevation: 10,
-        shadowColor: const Color(0x800B1838),
+        shadowColor: AppPalette.shadow,
         color: context.palette.card,
         surfaceTintColor: Colors.transparent,
         borderRadius: BorderRadius.circular(Radii.xl),

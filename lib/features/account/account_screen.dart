@@ -220,7 +220,6 @@ class _Profile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const soft = Color(0xFFB4C0DC);
     Widget stat(int n, String label) => MergeSemantics(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,10 +227,10 @@ class _Profile extends StatelessWidget {
               RollingNumber(
                 n.toDouble(),
                 style: context.texts.displaySmall
-                    ?.copyWith(color: AppPalette.mango),
+                    ?.copyWith(color: Colors.white),
               ),
               Text(label,
-                  style: context.texts.labelMedium?.copyWith(color: soft)),
+                  style: context.texts.labelMedium?.copyWith(color: AppPalette.onDock)),
             ],
           ),
         );
@@ -261,7 +260,7 @@ class _Profile extends StatelessWidget {
           OutlinedButton(
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.white,
-              side: const BorderSide(color: soft, width: 1.5),
+              side: const BorderSide(color: AppPalette.onDock, width: 1.5),
             ),
             onPressed: context.session.signOut,
             child: const Text('Sign out'),
@@ -291,12 +290,12 @@ class _Submission extends StatelessWidget {
       BidetStatus.pending => (
           Icons.schedule,
           'Waiting for review',
-          context.palette.caution
+          context.colors.onSurface
         ),
       BidetStatus.approved => (
           Icons.check_circle_outline,
           'On the map',
-          context.palette.positive
+          context.colors.onSurface
         ),
       BidetStatus.rejected => (
           Icons.error_outline,

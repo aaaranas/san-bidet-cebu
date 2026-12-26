@@ -113,5 +113,7 @@ void main() {
   col += glint * mix(vec3(3.5, 3.4, 3.1), vec3(0.35, 0.5, 0.55), uNight);
 
   col = 1.0 - exp(-col * 1.25);
-  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  // Silver, with the range the blue had.
+  float grey = smoothstep(0.08, 0.92, dot(col, vec3(0.30, 0.50, 0.20)));
+  fragColor = vec4(vec3(clamp(grey, 0.0, 1.0)), 1.0);
 }

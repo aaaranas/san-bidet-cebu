@@ -23,7 +23,7 @@ class SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         elevation: floating ? 8 : 0,
-        shadowColor: const Color(0x800B1838),
+        shadowColor: AppPalette.shadow,
         color: floating ? context.palette.floating : context.palette.card,
         borderRadius: BorderRadius.circular(30),
         child: TextField(
@@ -88,7 +88,7 @@ class FilterChips extends StatelessWidget {
           selected: on,
           backgroundColor: wrap ? null : context.palette.floating,
           elevation: wrap ? 0 : 4,
-          shadowColor: const Color(0x660B1838),
+          shadowColor: AppPalette.shadow,
           onSelected: (_) => onChanged(next),
         );
 
@@ -136,7 +136,7 @@ class RoundMapButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         elevation: 8,
-        shadowColor: const Color(0x800B1838),
+        shadowColor: AppPalette.shadow,
         color: context.palette.floating,
         shape: const CircleBorder(),
         child: IconButton(

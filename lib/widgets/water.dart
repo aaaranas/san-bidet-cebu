@@ -157,8 +157,8 @@ class _PoolPainter extends CustomPainter {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: night
-                ? const [Color(0xFF14318F), Color(0xFF0A1A55)]
-                : const [Color(0xFF5DB8F5), Color(0xFF1B62E4)],
+                ? const [Color(0xFF3A3A3A), Color(0xFF161616)]
+                : const [Color(0xFFC4C4C4), Color(0xFF7A7A7A)],
           ).createShader(rect),
       );
       return;
@@ -195,7 +195,7 @@ class PoolPauseButton extends StatelessWidget {
           builder: (_, paused, __) => IconButton(
             tooltip: paused ? 'Move the water' : 'Still the water',
             style: IconButton.styleFrom(
-              backgroundColor: const Color(0xB30B1838),
+              backgroundColor: const Color(0xB30B0B0B),
               foregroundColor: Colors.white,
             ),
             icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
@@ -347,7 +347,7 @@ class _OrbPainter extends CustomPainter {
       ..drawOval(
         foot.deflate(d * 0.035).shift(Offset(d * 0.05, 0)),
         Paint()
-          ..color = const Color(0xFF5AA8FF).withValues(alpha: 0.45 * orb._level)
+          ..color = const Color(0xFF9A9A9A).withValues(alpha: 0.45 * orb._level)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, d * 0.03),
       );
 
@@ -357,10 +357,10 @@ class _OrbPainter extends CustomPainter {
       canvas
         ..save()
         ..clipPath(Path()..addOval(ball))
-        ..drawRect(ball, Paint()..color = const Color(0x332F6FE8))
+        ..drawRect(ball, Paint()..color = const Color(0x33707070))
         ..drawRect(
           Rect.fromLTRB(0, d * (1 - orb._level), d, d),
-          Paint()..color = const Color(0xFF2F6FE8),
+          Paint()..color = const Color(0xFF707070),
         )
         ..restore();
       return;

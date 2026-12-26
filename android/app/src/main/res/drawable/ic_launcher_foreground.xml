@@ -5,6 +5,6 @@
     android:viewportWidth="820" android:viewportHeight="820">
     <group android:translateX="154" android:translateY="154">
         <path android:fillColor="#FFFFFF" android:pathData="M126 96A38 38 0 0 1 202 96V184A134 134 0 1 1 126 304Z"/>
-        <path android:fillColor="#FFC21A" android:pathData="M260 228C269.6 228 320 279 320 311A60 60 0 0 1 200 311C200 279 250.4 228 260 228Z"/>
+        <path android:fillColor="#0B0B0B" android:pathData="M260 228C269.6 228 320 279 320 311A60 60 0 0 1 200 311C200 279 250.4 228 260 228Z"/>
     </group>
 </vector>

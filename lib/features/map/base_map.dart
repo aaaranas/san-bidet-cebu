@@ -22,25 +22,22 @@ class BaseMap extends StatelessWidget {
   final List<Widget> layers;
   final EdgeInsets attributionPadding;
 
-  // Pale and slightly blue by day, deep navy by night.
-  static final _day = _tone(light: 0.92, color: 0.4, offset: [12, 18, 30]);
-  static final _night = _tone(light: -0.8, color: 0.25, offset: [208, 220, 250]);
+  static final _day = _tone(light: 0.92, offset: 20);
+  static final _night = _tone(light: -0.8, offset: 222);
 
-  /// Scales brightness by [light] and keeps [color] of the difference between
-  /// each channel and that brightness. A negative [light] inverts the map while
-  /// the sea stays blue.
+  /// Greyscale, with brightness scaled by [light]. A negative [light] inverts
+  /// the map.
   static ColorFilter _tone({
     required double light,
-    required double color,
-    required List<double> offset,
+    required double offset,
   }) {
     const luma = [0.2126, 0.7152, 0.0722];
     return ColorFilter.matrix([
       for (var row = 0; row < 3; row++) ...[
         for (var col = 0; col < 3; col++)
-          (light - color) * luma[col] + (row == col ? color : 0),
+          light * luma[col],
         0,
-        offset[row],
+        offset,
       ],
       0, 0, 0, 1, 0,
     ]);
@@ -117,7 +114,7 @@ Marker userMarker(LatLng at) => Marker(
         label: 'You are here',
         child: Container(
           decoration: BoxDecoration(
-            color: AppPalette.mango,
+            color: Colors.white,
             shape: BoxShape.circle,
             border: Border.all(color: AppPalette.ink, width: 6),
             boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6)],

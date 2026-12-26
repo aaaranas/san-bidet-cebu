@@ -189,10 +189,10 @@ class _Pins extends StatelessWidget {
                     size: size,
                     icon: iconForType(b.type),
                     color: selected
-                        ? AppPalette.ink
-                        : context.palette.forType(b.type),
+                        ? context.palette.card
+                        : context.colors.primary,
                     foreground:
-                        selected ? AppPalette.mango : context.palette.card,
+                        selected ? context.colors.primary : context.palette.card,
                   ),
                 ),
               ),
@@ -224,15 +224,15 @@ class _ClusterDot extends StatelessWidget {
           child: Container(
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppPalette.ink,
+              color: context.palette.card,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 3),
+              border: Border.all(color: context.colors.primary, width: 3),
               boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6)],
             ),
             child: Text(
               '$count',
               textScaler: TextScaler.noScaling,
-              style: context.texts.titleMedium?.copyWith(color: Colors.white),
+              style: context.texts.titleMedium,
             ),
           ),
         ),
@@ -256,7 +256,7 @@ class _Ripples extends StatelessWidget {
           duration: const Duration(milliseconds: 2400),
           child: child,
           builder: (context, t, child) => CustomPaint(
-            painter: _RipplePainter(t, context.palette.spray),
+            painter: _RipplePainter(t, context.colors.primary),
             child: child,
           ),
         );

@@ -388,7 +388,7 @@ class _BidetFormScreenState extends State<BidetFormScreen> {
                           title: Text(t.label),
                           subtitle: Text(t.hint),
                           secondary: Icon(iconForType(t),
-                              color: context.palette.forType(t)),
+                              color: context.colors.primary),
                         )),
                     ],
                   ),

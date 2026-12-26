@@ -249,7 +249,7 @@ class _BidetDetailScreenState extends State<BidetDetailScreen> {
         height: height,
         radius: radius,
         icon: iconForType(bidet.type),
-        color: context.palette.forType(bidet.type),
+        color: context.colors.primary,
         label: 'Map of ${bidet.placeName}. Opens directions.',
         onTap: () => const PlaceActions().openDirections(bidet),
       );

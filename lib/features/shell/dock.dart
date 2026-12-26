@@ -45,7 +45,7 @@ class Dock extends StatelessWidget {
           child: Material(
             color: context.palette.dock,
             elevation: 10,
-            shadowColor: const Color(0x800B1838),
+            shadowColor: AppPalette.shadow,
             borderRadius: BorderRadius.circular(30),
             child: Padding(
               padding: const EdgeInsets.all(6),
@@ -99,7 +99,7 @@ class Dock extends StatelessWidget {
 
   Widget _item(BuildContext context, int i, DockItem item) {
     final on = i == selected;
-    final color = on ? Colors.white : const Color(0xFFB4C0DC);
+    final color = on ? Colors.white : AppPalette.onDock;
     return MergeSemantics(
       child: Semantics(
         button: true,

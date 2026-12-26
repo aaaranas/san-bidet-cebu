@@ -317,7 +317,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             width: _panel,
             child: _focusStop(1, Material(
               elevation: 12,
-              shadowColor: const Color(0x800B1838),
+              shadowColor: AppPalette.shadow,
               color: context.colors.surface,
               surfaceTintColor: Colors.transparent,
               clipBehavior: Clip.antiAlias,
@@ -441,7 +441,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         snapSizes: const [_sheetMid],
         builder: (context, scroll) => Material(
           elevation: 16,
-          shadowColor: const Color(0x800B1838),
+          shadowColor: AppPalette.shadow,
           color: context.colors.surface,
           surfaceTintColor: Colors.transparent,
           clipBehavior: Clip.antiAlias,
@@ -521,7 +521,7 @@ class BidetPreview extends StatelessWidget {
       liveRegion: true,
       child: Material(
         elevation: 12,
-        shadowColor: const Color(0x800B1838),
+        shadowColor: AppPalette.shadow,
         color: context.palette.card,
         surfaceTintColor: Colors.transparent,
         borderRadius: BorderRadius.circular(Radii.xl),

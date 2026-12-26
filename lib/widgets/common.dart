@@ -110,8 +110,8 @@ class Notice extends StatelessWidget {
     final c = context.colors;
     final accent = switch (tone) {
       Tone.neutral => c.onSurfaceVariant,
-      Tone.positive => context.palette.positive,
-      Tone.caution => context.palette.caution,
+      Tone.positive => context.colors.onSurface,
+      Tone.caution => context.colors.onSurface,
       Tone.danger => c.error,
     };
     return Semantics(
@@ -261,7 +261,7 @@ class BusyButton extends StatelessWidget {
       );
 }
 
-/// Turns the filled button inside it into the one this screen is about.
+/// Makes the filled button inside it larger: the one this screen is about.
 class MainAction extends StatelessWidget {
   const MainAction({super.key, required this.child});
 
@@ -271,10 +271,6 @@ class MainAction extends StatelessWidget {
   Widget build(BuildContext context) => FilledButtonTheme(
         data: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: AppPalette.mango,
-            foregroundColor: AppPalette.ink,
-            disabledBackgroundColor: AppPalette.mango.withValues(alpha: 0.6),
-            disabledForegroundColor: AppPalette.ink,
             minimumSize: const Size(48, 56),
             shape: const StadiumBorder(),
             textStyle: context.texts.titleMedium,
@@ -353,7 +349,7 @@ class StarInput extends StatelessWidget {
                             : Icons.star_outline_rounded,
                         size: 30,
                         color: i <= value
-                            ? context.palette.star
+                            ? context.colors.onSurface
                             : context.colors.outline,
                       ),
                     ),

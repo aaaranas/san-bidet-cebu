@@ -26,35 +26,24 @@ abstract final class Radii {
   static const xl = 32.0;
 }
 
-/// Colours that carry meaning beyond Material's roles. Every one is readable
-/// as text on its theme's surfaces (4.5:1, checked in `test/theme_test.dart`)
-/// and is always paired with an icon or a word, never used alone.
+/// Shades beyond Material's roles. The app is black, white and grey: what
+/// matters is told by weight, icons and words. Red, for errors and deleting,
+/// is the only colour. Contrast is checked in `test/theme_test.dart`.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
-    required this.spray,
-    required this.seat,
-    required this.tabo,
-    required this.positive,
-    required this.caution,
-    required this.star,
     required this.card,
     required this.dock,
     required this.floating,
   });
 
-  /// For the one thing on a screen that most people came to do.
-  static const mango = Color(0xFFFFC21A);
-  static const ink = Color(0xFF0B1838);
+  static const ink = Color(0xFF0B0B0B);
 
-  final Color spray;
-  final Color seat;
-  final Color tabo;
-  final Color positive;
-  final Color caution;
+  /// Quiet text and icons on [dock].
+  static const onDock = Color(0xFFBDBDBD);
 
-  /// Decorative only: stars always sit next to the figure.
-  final Color star;
+  /// Under whatever floats.
+  static const shadow = Color(0x73000000);
 
   /// Cards and text fields.
   final Color card;
@@ -67,34 +56,16 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color floating;
 
   static const light = AppPalette(
-    spray: Color(0xFF1B3FE4),
-    seat: Color(0xFFB0126B),
-    tabo: Color(0xFF00706B),
-    positive: Color(0xFF006B4A),
-    caution: Color(0xFF8A4B00),
-    star: Color(0xFFE09A00),
     card: Colors.white,
     dock: ink,
     floating: Colors.white,
   );
 
   static const dark = AppPalette(
-    spray: Color(0xFFA5B8FF),
-    seat: Color(0xFFFF9CCB),
-    tabo: Color(0xFF63DDD3),
-    positive: Color(0xFF6FE3B0),
-    caution: Color(0xFFFFC46B),
-    star: mango,
-    card: Color(0xFF15203F),
-    dock: Color(0xFF223056),
-    floating: Color(0xFF223056),
+    card: Color(0xFF1B1B1B),
+    dock: Color(0xFF2B2B2B),
+    floating: Color(0xFF2B2B2B),
   );
-
-  Color forType(BidetType type) => switch (type) {
-        BidetType.sprayHose => spray,
-        BidetType.bidetSeat => seat,
-        BidetType.tabo => tabo,
-      };
 
   @override
   AppPalette copyWith() => this;
@@ -115,10 +86,10 @@ extension ThemeContext on BuildContext {
   TextTheme get texts => Theme.of(this).textTheme;
   AppPalette get palette => Theme.of(this).extension<AppPalette>()!;
 
-  /// Wide enough for a side rail and a list beside the map.
   /// What the floating dock, or the phone's own bar, covers at the bottom.
   double get bottomInset => MediaQuery.paddingOf(this).bottom;
 
+  /// Wide enough for a side rail and a list beside the map.
   bool get isWide => MediaQuery.sizeOf(this).width >= 900;
 
   /// Honours the system's "reduce motion" setting.
@@ -131,66 +102,64 @@ abstract final class AppTheme {
   static final light = _build(_lightScheme, AppPalette.light);
   static final dark = _build(_darkScheme, AppPalette.dark);
 
-  /// Porcelain, pool blue and Cebu mango. Mango is not in the scheme: it is
-  /// kept for [AppPalette.mango]'s single use, so that it stays noticeable.
   static const _lightScheme = ColorScheme(
     brightness: Brightness.light,
-    primary: Color(0xFF1B3FE4),
+    primary: AppPalette.ink,
     onPrimary: Colors.white,
-    primaryContainer: Color(0xFFDAE3FF),
-    onPrimaryContainer: Color(0xFF0C1F85),
+    primaryContainer: Color(0xFFE0E0E0),
+    onPrimaryContainer: AppPalette.ink,
     secondary: AppPalette.ink,
     onSecondary: Colors.white,
-    secondaryContainer: Color(0xFFDDE5F2),
+    secondaryContainer: Color(0xFFE6E6E6),
     onSecondaryContainer: AppPalette.ink,
-    error: Color(0xFFC01B2E),
+    error: Color(0xFFB3182A),
     onError: Colors.white,
-    errorContainer: Color(0xFFFFE1E3),
+    errorContainer: Color(0xFFFBE4E6),
     onErrorContainer: Color(0xFF6B0A17),
-    surface: Color(0xFFEDF1F7),
+    surface: Color(0xFFF2F2F2),
     onSurface: AppPalette.ink,
-    onSurfaceVariant: Color(0xFF475372),
+    onSurfaceVariant: Color(0xFF565656),
     surfaceContainerLowest: Colors.white,
     surfaceContainerLow: Colors.white,
-    surfaceContainer: Color(0xFFE3E9F3),
-    surfaceContainerHigh: Color(0xFFDAE2EF),
-    surfaceContainerHighest: Color(0xFFD3DCEB),
-    outline: Color(0xFF75819F),
-    outlineVariant: Color(0xFFCDD6E5),
+    surfaceContainer: Color(0xFFEBEBEB),
+    surfaceContainerHigh: Color(0xFFE3E3E3),
+    surfaceContainerHighest: Color(0xFFDBDBDB),
+    outline: Color(0xFF7C7C7C),
+    outlineVariant: Color(0xFFD6D6D6),
     inverseSurface: AppPalette.ink,
     onInverseSurface: Colors.white,
-    inversePrimary: AppPalette.mango,
-    shadow: AppPalette.ink,
-    scrim: AppPalette.ink,
+    inversePrimary: Colors.white,
+    shadow: Colors.black,
+    scrim: Colors.black,
   );
 
   static const _darkScheme = ColorScheme(
     brightness: Brightness.dark,
-    primary: Color(0xFFA5B8FF),
-    onPrimary: Color(0xFF08145C),
-    primaryContainer: Color(0xFF273C8F),
-    onPrimaryContainer: Color(0xFFE3E9FF),
-    secondary: Color(0xFFD5DEF2),
+    primary: Colors.white,
+    onPrimary: AppPalette.ink,
+    primaryContainer: Color(0xFF3A3A3A),
+    onPrimaryContainer: Colors.white,
+    secondary: Color(0xFFE0E0E0),
     onSecondary: AppPalette.ink,
-    secondaryContainer: Color(0xFF26345C),
-    onSecondaryContainer: Color(0xFFE6ECFA),
+    secondaryContainer: Color(0xFF333333),
+    onSecondaryContainer: Colors.white,
     error: Color(0xFFFFB0B6),
     onError: Color(0xFF5C0714),
     errorContainer: Color(0xFF5A1722),
     onErrorContainer: Color(0xFFFFDADD),
-    surface: Color(0xFF0A1128),
-    onSurface: Color(0xFFEFF3FC),
-    onSurfaceVariant: Color(0xFFB4C0DC),
-    surfaceContainerLowest: Color(0xFF070C1D),
-    surfaceContainerLow: Color(0xFF15203F),
-    surfaceContainer: Color(0xFF1A264A),
-    surfaceContainerHigh: Color(0xFF223056),
-    surfaceContainerHighest: Color(0xFF2C3B66),
-    outline: Color(0xFF8593B8),
-    outlineVariant: Color(0xFF2C3B66),
-    inverseSurface: Color(0xFFEFF3FC),
+    surface: Color(0xFF0E0E0E),
+    onSurface: Color(0xFFF5F5F5),
+    onSurfaceVariant: Color(0xFFBDBDBD),
+    surfaceContainerLowest: Color(0xFF080808),
+    surfaceContainerLow: Color(0xFF1B1B1B),
+    surfaceContainer: Color(0xFF222222),
+    surfaceContainerHigh: Color(0xFF2B2B2B),
+    surfaceContainerHighest: Color(0xFF383838),
+    outline: Color(0xFF8E8E8E),
+    outlineVariant: Color(0xFF383838),
+    inverseSurface: Color(0xFFF5F5F5),
     onInverseSurface: AppPalette.ink,
-    inversePrimary: Color(0xFF1B3FE4),
+    inversePrimary: AppPalette.ink,
     shadow: Colors.black,
     scrim: Colors.black,
   );

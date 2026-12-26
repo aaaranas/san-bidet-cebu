@@ -135,10 +135,9 @@ offers everything the map does.
 
 ## Brand
 
-- **Colour:** porcelain, pool blue and Cebu mango, in `lib/core/theme.dart`.
-  Mango (`AppPalette.mango`) is for the one main action on a screen, through
-  `MainAction`. The three bidet types each have a colour, shared by their pins
-  and scores.
+- **Colour:** none. The app is black, white and grey (`lib/core/theme.dart`);
+  weight, icons and words carry the meaning. Red is for errors and deleting only.
+  The Google logo, photos and the map styles people pick keep their own colours.
 - **Type:** Funnel Display for headings and figures, Funnel Sans for reading.
   Both ship in `assets/fonts`.
 - **Name:** always the `Wordmark` widget. Its font, `SanBidet`, is Funnel
