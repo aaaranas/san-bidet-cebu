@@ -108,11 +108,11 @@ class Notice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final (back, front) = switch (tone) {
-      Tone.neutral => (c.primaryContainer, c.onPrimaryContainer),
-      Tone.positive => (AppPalette.sage, AppPalette.ink),
-      Tone.caution => (AppPalette.butter, AppPalette.ink),
-      Tone.danger => (c.errorContainer, c.error),
+    final accent = switch (tone) {
+      Tone.neutral => c.onSurface,
+      Tone.positive => context.palette.open,
+      Tone.caution => context.palette.soon,
+      Tone.danger => c.error,
     };
     return Semantics(
       // Announced when it appears, so errors are not missed.
@@ -130,7 +130,7 @@ class Notice extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 19,
-              backgroundColor: back,
+              backgroundColor: accent.withValues(alpha: 0.12),
               child: Icon(
               icon ??
                   switch (tone) {
@@ -139,7 +139,7 @@ class Notice extends StatelessWidget {
                     Tone.positive => Icons.check_circle_outline,
                     Tone.neutral => Icons.info_outline,
                   },
-              color: front,
+              color: accent,
               size: 21,
             )),
             const SizedBox(width: Insets.md),
@@ -194,8 +194,8 @@ class EmptyState extends StatelessWidget {
                 art ??
                     CircleAvatar(
                       radius: 44,
-                      backgroundColor: AppPalette.apricot,
-                      foregroundColor: AppPalette.ink,
+                      backgroundColor: context.palette.card,
+                      foregroundColor: context.colors.onSurface,
                       child: Icon(icon, size: 40),
                     ),
                 const SizedBox(height: Insets.lg),

@@ -17,12 +17,8 @@ Future<void> main() async {
 
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(
-      ['Funnel Display', 'Funnel Sans'],
-      await rootBundle.loadString('assets/fonts/OFL-Funnel.txt'),
-    );
-    yield LicenseEntryWithLineBreaks(
-      ['Young Serif'],
-      await rootBundle.loadString('assets/fonts/OFL-YoungSerif.txt'),
+      ['Red Hat Display', 'Red Hat Text'],
+      await rootBundle.loadString('assets/fonts/OFL-RedHat.txt'),
     );
   });
 

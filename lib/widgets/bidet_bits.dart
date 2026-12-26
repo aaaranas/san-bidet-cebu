@@ -21,17 +21,16 @@ class TypeBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppPalette.forType(type),
+        color: context.colors.primary,
         borderRadius: BorderRadius.circular(size * 0.32),
       ),
       child: Icon(iconForType(type),
-          color: AppPalette.ink, size: size * 0.52),
+          color: context.colors.onPrimary, size: size * 0.52),
     );
   }
 }
 
-/// The score in the colour of its type, or the type's icon until somebody
-/// has rated it.
+/// The score, or the type's icon until somebody has rated it.
 class ScoreTile extends StatelessWidget {
   const ScoreTile(this.bidet, {super.key, this.size = 58});
 
@@ -56,7 +55,7 @@ class ScoreTile extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: AppPalette.forType(bidet.type),
+          color: context.colors.primary,
           borderRadius: BorderRadius.circular(size * 0.32),
         ),
         // Material, because it is drawn in mid-air while pages change.
@@ -66,7 +65,7 @@ class ScoreTile extends StatelessWidget {
             score,
             textScaler: TextScaler.noScaling,
             style: context.texts.headlineSmall
-                ?.copyWith(color: AppPalette.ink, fontSize: size * 0.43),
+                ?.copyWith(color: context.colors.onPrimary, fontSize: size * 0.43),
           ),
         ),
       ),
@@ -110,19 +109,16 @@ class OpenFact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    // Open stands out and closed recedes, so a list can be scanned.
-    final (icon, usable) = switch (hours.stateAt(now)) {
-      OpenState.open => (Icons.schedule, true),
-      OpenState.closingSoon => (Icons.timelapse, true),
-      OpenState.closed => (Icons.do_not_disturb_on_outlined, false),
-      OpenState.unknown => (Icons.help_outline, false),
+    final (icon, color) = switch (hours.stateAt(now)) {
+      OpenState.open => (Icons.schedule, context.palette.open),
+      OpenState.closingSoon => (Icons.timelapse, context.palette.soon),
+      OpenState.closed => (
+          Icons.do_not_disturb_on_outlined,
+          context.colors.error
+        ),
+      OpenState.unknown => (Icons.help_outline, null),
     };
-    return Fact(
-      icon,
-      hours.describe(now),
-      color: usable ? context.colors.onSurface : null,
-      strong: usable,
-    );
+    return Fact(icon, hours.describe(now), color: color, strong: color != null);
   }
 }
 

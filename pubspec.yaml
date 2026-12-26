@@ -1,7 +1,7 @@
 name: san_bidet_cebu
 description: "Find, share and review public bidets across Cebu."
 publish_to: 'none'
-version: 2.2.0+8
+version: 2.3.0+9
 
 environment:
   sdk: ^3.9.2
@@ -37,24 +37,19 @@ flutter:
     - shaders/orb.frag
   assets:
     - assets/brand/
-    - assets/fonts/OFL-Funnel.txt
-    - assets/fonts/OFL-YoungSerif.txt
+    - assets/fonts/OFL-RedHat.txt
   fonts:
     # Built by tool/brand/build_font.py.
-    - family: Funnel Display
+    - family: Red Hat Display
       fonts:
-        - asset: assets/fonts/FunnelDisplay-Bold.ttf
-          weight: 700
-        - asset: assets/fonts/FunnelDisplay-ExtraBold.ttf
-          weight: 800
-    - family: Funnel Sans
-      fonts:
-        - asset: assets/fonts/FunnelSans-Regular.ttf
-        - asset: assets/fonts/FunnelSans-SemiBold.ttf
+        - asset: assets/fonts/RedHatDisplay-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/FunnelSans-Bold.ttf
+        - asset: assets/fonts/RedHatDisplay-Bold.ttf
           weight: 700
-    # The wordmark only.
-    - family: SanBidet
+    - family: Red Hat Text
       fonts:
-        - asset: assets/fonts/SanBidet-Regular.ttf
+        - asset: assets/fonts/RedHatText-Regular.ttf
+        - asset: assets/fonts/RedHatText-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/RedHatText-Bold.ttf
+          weight: 700

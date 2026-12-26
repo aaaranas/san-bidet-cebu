@@ -1,12 +1,9 @@
-"""Builds the fonts in assets/fonts from the Funnel family (SIL Open Font
-License, https://github.com/Dicotype/Funnel).
-
-Adds the peso sign, which Funnel lacks. The wordmark font is Young Serif (same
-license, https://github.com/noirblancrouge/YoungSerif) cut down to the name.
+"""Builds the fonts in assets/fonts from the Red Hat family (SIL Open Font
+License, https://github.com/RedHatOfficial/RedHatFont), cut down to Latin and
+with the peso sign it lacks.
 
     pip install fonttools
-    python tool/brand/build_font.py FunnelDisplay[wght].ttf FunnelSans[wght].ttf \
-        YoungSerif-Regular.ttf
+    python tool/brand/build_font.py RedHatDisplay[wght].ttf RedHatText[wght].ttf
 """
 import sys
 
@@ -73,18 +70,15 @@ def add_peso(font):
             table.cmap[PESO] = "peso"
 
 
-def build(source, family, style, weight, wordmark=False):
-    font = TTFont(source)
-    if "fvar" in font:
-        font = instantiateVariableFont(font, {"wght": weight})
+def build(source, family, style, weight):
+    font = instantiateVariableFont(TTFont(source), {"wght": weight})
     options = subset.Options(layout_features=["*"], hinting=False)
     options.name_IDs = ["*"]
     subsetter = subset.Subsetter(options)
     latin = [*range(0x20, 0x7F), *range(0xA0, 0x180), *range(0x2010, 0x2040)]
-    subsetter.populate(unicodes=[ord(c) for c in "SanBidet Cebu"] if wordmark else latin)
+    subsetter.populate(unicodes=latin)
     subsetter.subset(font)
-    if not wordmark:
-        add_peso(font)
+    add_peso(font)
     post = family.replace(" ", "") + "-" + style
     names = {1: family, 3: post, 4: f"{family} {style}", 6: post, 16: family, 17: style}
     for record in list(font["name"].names):
@@ -97,10 +91,9 @@ def build(source, family, style, weight, wordmark=False):
     print(post, len(font.getGlyphOrder()), "glyphs")
 
 
-display, sans, serif = sys.argv[1:4]
-build(display, "Funnel Display", "Bold", 700)
-build(display, "Funnel Display", "ExtraBold", 800)
-build(sans, "Funnel Sans", "Regular", 400)
-build(sans, "Funnel Sans", "SemiBold", 600)
-build(sans, "Funnel Sans", "Bold", 700)
-build(serif, "SanBidet", "Regular", 400, wordmark=True)
+display, text = sys.argv[1:3]
+build(display, "Red Hat Display", "SemiBold", 600)
+build(display, "Red Hat Display", "Bold", 700)
+build(text, "Red Hat Text", "Regular", 400)
+build(text, "Red Hat Text", "SemiBold", 600)
+build(text, "Red Hat Text", "Bold", 700)

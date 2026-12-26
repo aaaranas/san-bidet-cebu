@@ -135,19 +135,17 @@ offers everything the map does.
 
 ## Brand
 
-- **Colour:** black, white and grey, with warm pastels for the details: scores
-  and pins by bidet type, stars, people and states (`AppPalette` in
-  `lib/core/theme.dart`). Main actions are always black or white. Red is for
-  errors and deleting only.
-- **Type:** Funnel Display for headings and figures, Funnel Sans for reading.
-  Both ship in `assets/fonts`.
-- **Name:** always the `Wordmark` widget, set in Young Serif. That font is for the
-  name only.
-- **Icon:** `tool/brand/mark.svg` is the master, the b of the name with its bowl
-  filled. The Android vector icons repeat its paths, and the PNG and ICO files are
-  rendered from it.
-- `tool/brand/build_font.py` builds every font file, and adds the peso sign that
-  Funnel lacks.
+- **Colour:** black, white and grey. Colour appears only where it says something
+  (`AppPalette` in `lib/core/theme.dart`): green for open, amber for closing soon or
+  waiting, red for closed, errors and deleting, gold for stars, blue for water, the
+  chosen pin and your own position.
+- **Type:** Red Hat Display for headings and figures, Red Hat Text for reading. Both
+  ship in `assets/fonts`, built by `tool/brand/build_font.py`, which adds the peso
+  sign they lack.
+- **Name:** always the `Wordmark` widget.
+- **Icon:** `tool/brand/mark.svg` is the master: a bidet from the side, whose jet of
+  water makes it a b. The Android vector icons repeat its paths, and the PNG and ICO
+  files are rendered from it.
 
 ## Building
 

@@ -114,9 +114,9 @@ Marker userMarker(LatLng at) => Marker(
         label: 'You are here',
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppPalette.light.water,
             shape: BoxShape.circle,
-            border: Border.all(color: AppPalette.ink, width: 6),
+            border: Border.all(color: Colors.white, width: 4),
             boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6)],
           ),
         ),
@@ -201,7 +201,6 @@ class SpotMap extends StatelessWidget {
     this.height = 160,
     this.zoom = 16.5,
     this.icon = Icons.water_drop,
-    this.color,
     this.onTap,
     this.label = 'Map of this location',
     this.radius = Radii.lg,
@@ -213,7 +212,6 @@ class SpotMap extends StatelessWidget {
   final double height;
   final double zoom;
   final IconData icon;
-  final Color? color;
   final VoidCallback? onTap;
   final String label;
 
@@ -247,8 +245,8 @@ class SpotMap extends StatelessWidget {
                           height: PinShape.heightFor(46),
                           alignment: Alignment.topCenter,
                           child: PinShape(
-                            color: AppPalette.ink,
-                            foreground: color ?? AppPalette.apricot,
+                            color: context.colors.primary,
+                            foreground: context.colors.onPrimary,
                             icon: icon,
                             size: 46,
                           ),

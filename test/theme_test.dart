@@ -20,14 +20,11 @@ void main() {
         'primary button': (c.onPrimary, c.primary),
         'text button': (c.primary, c.surface),
         'on tint': (c.onPrimaryContainer, c.primaryContainer),
-        for (final (i, pastel) in const [
-          AppPalette.apricot,
-          AppPalette.rose,
-          AppPalette.butter,
-          AppPalette.sage,
-          AppPalette.lilac,
-        ].indexed)
-          'pastel $i': (AppPalette.ink, pastel),
+        'score': (c.onPrimary, c.primary),
+        'open': (p.open, p.card),
+        'open on selected row': (p.open, c.primaryContainer),
+        'closing soon': (p.soon, p.card),
+        'closing soon on selected row': (p.soon, c.primaryContainer),
         'card text': (c.onSurfaceVariant, p.card),
         'closed on card': (c.error, p.card),
         'dock': (AppPalette.onDock, p.dock),
@@ -45,6 +42,8 @@ void main() {
       });
       // Outlines of controls and stars need 3:1.
       expect(contrast(p.star, p.card), greaterThanOrEqualTo(3));
+      expect(contrast(p.water, c.surface), greaterThanOrEqualTo(3));
+      expect(contrast(c.onPrimary, p.water), greaterThanOrEqualTo(4.5));
       expect(contrast(c.outline, c.surface), greaterThanOrEqualTo(3));
     });
   }

@@ -249,7 +249,6 @@ class _BidetDetailScreenState extends State<BidetDetailScreen> {
         height: height,
         radius: radius,
         icon: iconForType(bidet.type),
-        color: AppPalette.forType(bidet.type),
         label: 'Map of ${bidet.placeName}. Opens directions.',
         onTap: () => const PlaceActions().openDirections(bidet),
       );
@@ -354,13 +353,13 @@ class _BidetDetailScreenState extends State<BidetDetailScreen> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: Insets.md, vertical: Insets.sm),
                   decoration: BoxDecoration(
-                    color: AppPalette.sage,
+                    color: context.colors.primaryContainer,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     a.label,
                     style: context.texts.labelMedium?.copyWith(
-                        color: AppPalette.ink),
+                        color: context.colors.onPrimaryContainer),
                   ),
                 ),
             ],
@@ -590,7 +589,7 @@ class _Ratings extends StatelessWidget {
                           value: v,
                           minHeight: 10,
                           borderRadius: BorderRadius.circular(5),
-                          color: AppPalette.apricot,
+                          color: context.palette.water,
                           backgroundColor: context.colors.primaryContainer,
                         ),
                       ),

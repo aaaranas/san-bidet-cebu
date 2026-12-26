@@ -126,7 +126,6 @@ void main() {
   col += shine * 0.85;
   alpha = max(alpha, clamp(max(shine.r, shine.g), 0.0, 1.0) * 0.9);
 
-  // Silver water.
-  col = vec3(clamp(dot(col, vec3(0.45, 0.40, 0.15)), 0.0, 1.0));
+  col = clamp(col, 0.0, 1.0);
   fragColor = vec4(min(col, vec3(alpha)), alpha) * cover;
 }

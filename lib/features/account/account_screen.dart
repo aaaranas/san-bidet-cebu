@@ -220,14 +220,14 @@ class _Profile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget stat(int n, String label, Color color) => MergeSemantics(
+    Widget stat(int n, String label) => MergeSemantics(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               RollingNumber(
                 n.toDouble(),
                 style: context.texts.displaySmall
-                    ?.copyWith(color: color),
+                    ?.copyWith(color: Colors.white),
               ),
               Text(label,
                   style: context.texts.labelMedium?.copyWith(color: AppPalette.onDock)),
@@ -252,8 +252,8 @@ class _Profile extends StatelessWidget {
             spacing: Insets.xxl,
             runSpacing: Insets.md,
             children: [
-              stat(live ?? 0, 'on the map', AppPalette.apricot),
-              stat(rated, 'rated', AppPalette.butter),
+              stat(live ?? 0, 'on the map'),
+              stat(rated, 'rated'),
             ],
           ),
           const SizedBox(height: Insets.lg),
@@ -290,12 +290,12 @@ class _Submission extends StatelessWidget {
       BidetStatus.pending => (
           Icons.schedule,
           'Waiting for review',
-          context.colors.onSurface
+          context.palette.soon
         ),
       BidetStatus.approved => (
           Icons.check_circle_outline,
           'On the map',
-          context.colors.onSurface
+          context.palette.open
         ),
       BidetStatus.rejected => (
           Icons.error_outline,

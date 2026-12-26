@@ -26,30 +26,21 @@ abstract final class Radii {
   static const xl = 32.0;
 }
 
-/// Colours beyond Material's roles. The app is black, white and grey. Warm
-/// pastels mark the details: scores, types, stars, people and states. They are
-/// fills under [ink], the same day and night, and never the only sign of
-/// anything. Contrast is checked in `test/theme_test.dart`.
+/// Colours beyond Material's roles. The app is black, white and grey. Colour
+/// appears only where it says something: [open], [soon], [star] and [water],
+/// and the scheme's red for closed, errors and deleting. An icon or a word
+/// always says the same. Contrast is checked in `test/theme_test.dart`.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
     required this.card,
     required this.dock,
     required this.floating,
+    required this.open,
+    required this.soon,
     required this.star,
+    required this.water,
   });
-
-  static const apricot = Color(0xFFFFC49B);
-  static const rose = Color(0xFFF9BFC6);
-  static const butter = Color(0xFFFBDF8B);
-  static const sage = Color(0xFFCBDDB4);
-  static const lilac = Color(0xFFDCC9EC);
-
-  static Color forType(BidetType type) => switch (type) {
-        BidetType.sprayHose => apricot,
-        BidetType.bidetSeat => rose,
-        BidetType.tabo => butter,
-      };
 
   static const ink = Color(0xFF0B0B0B);
 
@@ -69,21 +60,34 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// shadow does not show there.
   final Color floating;
 
-  /// Deep enough to show on a white card by day.
+  /// Open now, confirmed, on the map.
+  final Color open;
+
+  /// Closing soon, or waiting for someone.
+  final Color soon;
   final Color star;
+
+  /// Water, the chosen pin and the user's own position.
+  final Color water;
 
   static const light = AppPalette(
     card: Colors.white,
     dock: ink,
     floating: Colors.white,
-    star: Color(0xFFD6702F),
+    open: Color(0xFF086837),
+    soon: Color(0xFF945300),
+    star: Color(0xFFBF8300),
+    water: Color(0xFF1769E0),
   );
 
   static const dark = AppPalette(
     card: Color(0xFF1B1B1B),
     dock: Color(0xFF2B2B2B),
     floating: Color(0xFF2B2B2B),
-    star: apricot,
+    open: Color(0xFF62D893),
+    soon: Color(0xFFFFC65C),
+    star: Color(0xFFFFC83D),
+    water: Color(0xFF5EB0FF),
   );
 
   @override
@@ -194,7 +198,7 @@ abstract final class AppTheme {
     final text = _text(base.textTheme, c);
     const button = Size(48, 52);
     const shape = StadiumBorder();
-    const pad = EdgeInsets.symmetric(horizontal: 22, vertical: 14);
+    const pad = EdgeInsets.symmetric(horizontal: 18, vertical: 14);
 
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
@@ -336,20 +340,21 @@ abstract final class AppTheme {
     );
   }
 
-  /// Funnel Display for names, headings and figures, Funnel Sans for reading.
+  /// Red Hat Display for names, headings and figures, Red Hat Text for
+  /// reading.
   /// Nothing below 12px.
   static TextTheme _text(TextTheme base, ColorScheme c) {
-    TextStyle head(double size, [FontWeight w = FontWeight.w700]) => TextStyle(
-          fontFamily: 'Funnel Display',
+    TextStyle head(double size) => TextStyle(
+          fontFamily: 'Red Hat Display',
           fontSize: size,
-          fontWeight: w,
+          fontWeight: FontWeight.w700,
           height: 1.1,
-          letterSpacing: size * -0.022,
+          letterSpacing: size * -0.028,
           color: c.onSurface,
         );
     TextStyle read(double size, [FontWeight w = FontWeight.w400, Color? color]) =>
         TextStyle(
-          fontFamily: 'Funnel Sans',
+          fontFamily: 'Red Hat Text',
           fontSize: size,
           fontWeight: w,
           height: 1.4,
@@ -357,16 +362,16 @@ abstract final class AppTheme {
           color: color ?? c.onSurface,
         );
     return base.copyWith(
-      displaySmall: head(38, FontWeight.w800),
-      headlineMedium: head(30, FontWeight.w800),
-      headlineSmall: head(25, FontWeight.w800),
+      displaySmall: head(38),
+      headlineMedium: head(30),
+      headlineSmall: head(25),
       titleLarge: head(21),
       titleMedium: head(18),
       titleSmall: read(15.5, FontWeight.w700),
       bodyLarge: read(17),
       bodyMedium: read(15.5),
       bodySmall: read(14, FontWeight.w400, c.onSurfaceVariant),
-      labelLarge: read(16, FontWeight.w700),
+      labelLarge: read(15.5, FontWeight.w600),
       labelMedium: read(14.5, FontWeight.w600),
       labelSmall: read(12, FontWeight.w600),
     );

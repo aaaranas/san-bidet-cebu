@@ -189,11 +189,9 @@ class _Pins extends StatelessWidget {
                     size: size,
                     icon: iconForType(b.type),
                     color: selected
-                        ? AppPalette.forType(b.type)
-                        : AppPalette.ink,
-                    foreground: selected
-                        ? AppPalette.ink
-                        : AppPalette.forType(b.type),
+                        ? context.palette.water
+                        : context.colors.primary,
+                    foreground: context.colors.onPrimary,
                   ),
                 ),
               ),

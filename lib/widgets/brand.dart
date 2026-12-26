@@ -17,8 +17,7 @@ class BrandMark extends StatelessWidget {
       );
 }
 
-/// The name in the brand font, a warm serif. That font is for the name
-/// only.
+/// The name: lighter and tighter than the headings around it.
 class Wordmark extends StatelessWidget {
   const Wordmark({super.key, this.size = 28});
 
@@ -32,10 +31,11 @@ class Wordmark extends StatelessWidget {
         child: Text(
           'SanBidet Cebu',
           style: TextStyle(
-            fontFamily: 'SanBidet',
+            fontFamily: 'Red Hat Display',
+            fontWeight: FontWeight.w600,
             fontSize: size,
             height: 1.25,
-            letterSpacing: size * -0.015,
+            letterSpacing: size * -0.045,
             color: context.colors.onSurface,
           ),
         ),

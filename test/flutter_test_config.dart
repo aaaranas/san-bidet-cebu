@@ -9,9 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   for (final (family, prefix) in [
-    ('Funnel Display', 'FunnelDisplay-'),
-    ('Funnel Sans', 'FunnelSans-'),
-    ('SanBidet', 'SanBidet-'),
+    ('Red Hat Display', 'RedHatDisplay-'),
+    ('Red Hat Text', 'RedHatText-'),
   ]) {
     final loader = FontLoader(family);
     for (final file in Directory('assets/fonts').listSync().whereType<File>()) {
