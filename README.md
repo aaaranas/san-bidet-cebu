@@ -135,11 +135,18 @@ offers everything the map does.
 
 ## Brand
 
-- **Icon:** `tool/brand/mark.svg` is the master: a map pin holding a drop over a
-  basin. The Android vectors repeat its paths; the PNGs are exports of it.
-- **Font:** the name is set in `SanBidet`, which is Fredoka SemiBold with water
-  drops for dots, built by `tool/brand/build_font.py`. Use the `Wordmark` widget,
-  and keep the font for the name only.
+- **Colour:** porcelain, pool blue and Cebu mango, in `lib/core/theme.dart`.
+  Mango (`AppPalette.mango`) is for the one main action on a screen, through
+  `MainAction`. The three bidet types each have a colour, shared by their pins
+  and scores.
+- **Type:** Funnel Display for headings and figures, Funnel Sans for reading.
+  Both ship in `assets/fonts`.
+- **Name:** always the `Wordmark` widget. Its font, `SanBidet`, is Funnel
+  Display with a water drop on the i, and is for the name only.
+- **Icon:** `tool/brand/mark.svg` is the master, a "b" holding a drop. The Android
+  vector icons repeat its paths, and the PNG and ICO files are rendered from it.
+- `tool/brand/build_font.py` builds every font file, and adds the peso sign that
+  Funnel lacks.
 
 ## Building
 

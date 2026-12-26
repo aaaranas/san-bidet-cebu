@@ -157,8 +157,7 @@ class _Pins extends StatelessWidget {
   }
 
   Marker _pin(BuildContext context, Bidet b, {bool selected = false}) {
-    final c = context.colors;
-    final size = selected ? 54.0 : 42.0;
+    final size = selected ? 58.0 : 44.0;
     final closed = b.hours.stateAt(DateTime.now()) == OpenState.closed;
     return Marker(
       key: ValueKey('pin-${b.id}'),
@@ -190,9 +189,10 @@ class _Pins extends StatelessWidget {
                     size: size,
                     icon: iconForType(b.type),
                     color: selected
-                        ? c.inverseSurface
+                        ? AppPalette.ink
                         : context.palette.forType(b.type),
-                    foreground: selected ? c.onInverseSurface : c.surface,
+                    foreground:
+                        selected ? AppPalette.mango : context.palette.card,
                   ),
                 ),
               ),
@@ -212,7 +212,6 @@ class _ClusterDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Semantics(
       button: true,
       label: '$count bidets here',
@@ -225,15 +224,15 @@ class _ClusterDot extends StatelessWidget {
           child: Container(
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: c.primary,
+              color: AppPalette.ink,
               shape: BoxShape.circle,
-              border: Border.all(color: c.surface, width: 3),
+              border: Border.all(color: Colors.white, width: 3),
               boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6)],
             ),
             child: Text(
               '$count',
               textScaler: TextScaler.noScaling,
-              style: context.texts.titleSmall?.copyWith(color: c.onPrimary),
+              style: context.texts.titleMedium?.copyWith(color: Colors.white),
             ),
           ),
         ),

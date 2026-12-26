@@ -247,7 +247,8 @@ class _ReviewBodyState extends State<_ReviewBody> {
                           : RefreshIndicator(
                               onRefresh: _load,
                               child: ListView(
-                                padding: const EdgeInsets.all(Insets.lg),
+                                padding: EdgeInsets.fromLTRB(Insets.lg, Insets.lg, Insets.lg,
+                    context.bottomInset + Insets.lg),
                                 children: [
                                   for (final r in _comments)
                                     ContentColumn(
@@ -303,7 +304,8 @@ class _ReviewBodyState extends State<_ReviewBody> {
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView.builder(
-                padding: const EdgeInsets.all(Insets.lg),
+                padding: EdgeInsets.fromLTRB(Insets.lg, Insets.lg, Insets.lg,
+                    context.bottomInset + Insets.lg),
                 itemCount: bidets.length,
                 itemBuilder: (_, i) => ContentColumn(
                   maxWidth: 720,

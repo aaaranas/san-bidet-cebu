@@ -14,6 +14,8 @@ class LayersSheet extends StatelessWidget {
 
   static Future<void> show(BuildContext context) => showModalBottomSheet<void>(
         context: context,
+        // Above the dock.
+        useRootNavigator: true,
         showDragHandle: true,
         isScrollControlled: true,
         useSafeArea: true,

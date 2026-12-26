@@ -1,4 +1,5 @@
 import '../core/ui.dart';
+import 'motion.dart';
 
 /// Shows a short message, replacing whatever message is already up.
 void toast(BuildContext context, String message, {SnackBarAction? action}) {
@@ -77,7 +78,7 @@ class SectionTitle extends StatelessWidget {
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(text, style: context.texts.titleMedium),
+              child: Text(text, style: context.texts.titleLarge),
             ),
           ),
           if (trailing != null) trailing!,
@@ -121,13 +122,8 @@ class Notice extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(Insets.lg),
         decoration: BoxDecoration(
-          color: c.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(Radii.md),
-          border: Border.all(
-            color: tone == Tone.neutral
-                ? c.outlineVariant
-                : accent.withValues(alpha: 0.5),
-          ),
+          color: context.palette.card,
+          borderRadius: BorderRadius.circular(Radii.lg),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -194,16 +190,16 @@ class EmptyState extends StatelessWidget {
               children: [
                 art ??
                     CircleAvatar(
-                      radius: 32,
-                      backgroundColor: context.colors.primaryContainer,
-                      foregroundColor: context.colors.onPrimaryContainer,
-                      child: Icon(icon, size: 30),
+                      radius: 44,
+                      backgroundColor: context.palette.card,
+                      foregroundColor: context.colors.primary,
+                      child: Icon(icon, size: 40),
                     ),
                 const SizedBox(height: Insets.lg),
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: context.texts.titleLarge,
+                  style: context.texts.headlineMedium,
                 ),
                 if (message != null) ...[
                   const SizedBox(height: Insets.sm),
@@ -262,6 +258,48 @@ class BusyButton extends StatelessWidget {
                   Flexible(child: Text(label, textAlign: TextAlign.center)),
                 ],
               ),
+      );
+}
+
+/// Turns the filled button inside it into the one this screen is about.
+class MainAction extends StatelessWidget {
+  const MainAction({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FilledButtonTheme(
+        data: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppPalette.mango,
+            foregroundColor: AppPalette.ink,
+            disabledBackgroundColor: AppPalette.mango.withValues(alpha: 0.6),
+            disabledForegroundColor: AppPalette.ink,
+            minimumSize: const Size(48, 56),
+            shape: const StadiumBorder(),
+            textStyle: context.texts.titleMedium,
+          ),
+        ),
+        child: Pressable(child: child),
+      );
+}
+
+/// A white panel that groups related facts.
+class Panel extends StatelessWidget {
+  const Panel({super.key, required this.child, this.padding});
+
+  final Widget child;
+  final EdgeInsets? padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: padding ?? const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: context.palette.card,
+          borderRadius: BorderRadius.circular(Radii.lg),
+        ),
+        child: child,
       );
 }
 

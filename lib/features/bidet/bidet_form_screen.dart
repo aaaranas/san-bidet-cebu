@@ -373,14 +373,23 @@ class _BidetFormScreenState extends State<BidetFormScreen> {
                   child: Column(
                     children: [
                       for (final t in BidetType.values)
-                        RadioListTile<BidetType>(
-                          contentPadding: EdgeInsets.zero,
+                        Padding(
+                          padding: const EdgeInsets.only(top: Insets.sm),
+                          child: RadioListTile<BidetType>(
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: Insets.md, vertical: Insets.xs),
+                          tileColor: context.palette.card,
+                          selectedTileColor: context.colors.primaryContainer,
+                          selected: _type == t,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(Radii.md),
+                          ),
                           value: t,
                           title: Text(t.label),
                           subtitle: Text(t.hint),
                           secondary: Icon(iconForType(t),
                               color: context.palette.forType(t)),
-                        ),
+                        )),
                     ],
                   ),
                 ),
@@ -454,12 +463,14 @@ class _BidetFormScreenState extends State<BidetFormScreen> {
                   Notice(tone: Tone.danger, message: _error!),
                   const SizedBox(height: Insets.lg),
                 ],
-                BusyButton(
-                  label: _original?.status == BidetStatus.approved
-                      ? 'Publish changes'
-                      : 'Send for review',
-                  busy: _saving,
-                  onPressed: _save,
+                MainAction(
+                  child: BusyButton(
+                    label: _original?.status == BidetStatus.approved
+                        ? 'Publish changes'
+                        : 'Send for review',
+                    busy: _saving,
+                    onPressed: _save,
+                  ),
                 ),
                 if (_original?.status != BidetStatus.approved) ...[
                   gap,
@@ -585,7 +596,7 @@ class _BidetFormScreenState extends State<BidetFormScreen> {
     return [
       if (preview != null) ...[
         ClipRRect(
-          borderRadius: BorderRadius.circular(Radii.md),
+          borderRadius: BorderRadius.circular(Radii.lg),
           child: SizedBox(height: 200, child: preview),
         ),
         const SizedBox(height: Insets.sm),

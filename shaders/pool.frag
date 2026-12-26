@@ -96,13 +96,13 @@ void main() {
   vec2 f = abs(fract(grid) - 0.5);
   float line = smoothstep(0.42, 0.42 + 0.03 * dist, max(f.x, f.y));
   float speck = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-  vec3 tile = mix(vec3(0.30, 0.74, 0.82), vec3(0.62, 0.92, 0.92), speck);
-  tile = mix(tile, vec3(0.90, 0.97, 0.95), line * 0.85 / max(dist, 1.0));
+  vec3 tile = mix(vec3(0.30, 0.66, 0.96), vec3(0.62, 0.86, 1.00), speck);
+  tile = mix(tile, vec3(0.90, 0.95, 1.00), line * 0.85 / max(dist, 1.0));
 
-  vec3 sun = mix(vec3(1.0, 0.97, 0.88), vec3(0.30, 0.56, 0.62), uNight);
+  vec3 sun = mix(vec3(1.0, 0.97, 0.88), vec3(0.34, 0.46, 0.66), uNight);
   vec3 lit = tile * (0.50 + 1.35 * caustic) * sun;
-  vec3 absorbed = exp(-vec3(1.15, 0.16, 0.12) * path * (0.7 + 0.16 * dist));
-  vec3 col = lit * absorbed + mix(vec3(0.0, 0.055, 0.07), vec3(0.0, 0.02, 0.03), uNight);
+  vec3 absorbed = exp(-vec3(1.30, 0.42, 0.06) * path * (0.7 + 0.16 * dist));
+  vec3 col = lit * absorbed + mix(vec3(0.0, 0.05, 0.14), vec3(0.0, 0.01, 0.06), uNight);
 
   // Sky on the surface, stronger at a glancing angle, and the sun's glints.
   vec3 r = reflect(eye, n);

@@ -8,6 +8,7 @@ import '../../data/bidet_repository.dart';
 import '../../data/models/bidet.dart';
 import '../../widgets/bidet_bits.dart';
 import '../../widgets/common.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/water.dart';
 
 /// The user's own page: what they have added and where each one stands.
@@ -138,47 +139,17 @@ class _ContributionsState extends State<_Contributions> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.all(Insets.lg),
+        padding: EdgeInsets.fromLTRB(Insets.lg, Insets.sm, Insets.lg,
+            context.bottomInset + Insets.xl),
         children: [
           ContentColumn(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    ExcludeSemantics(
-                      child: CircleAvatar(
-                        radius: 28,
-                        backgroundColor: context.colors.primaryContainer,
-                        foregroundColor: context.colors.onPrimaryContainer,
-                        child: Text(
-                          widget.user.displayName.characters.first.toUpperCase(),
-                          style: context.texts.titleLarge?.copyWith(
-                            color: context.colors.onPrimaryContainer,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: Insets.lg),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(widget.user.displayName,
-                              style: context.texts.titleLarge),
-                          if (mine != null)
-                            Text(
-                              '$live on the map · $_rated rated',
-                              style: context.texts.bodySmall,
-                            ),
-                        ],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: context.session.signOut,
-                      child: const Text('Sign out'),
-                    ),
-                  ],
+                _Profile(
+                  widget.user.displayName,
+                  live: mine == null ? null : live,
+                  rated: _rated,
                 ),
                 const SizedBox(height: Insets.xl),
                 if (widget.user.isAdmin && !context.isWide) ...[
@@ -237,6 +208,70 @@ class _ContributionsState extends State<_Contributions> {
   }
 }
 
+/// Who is signed in and what they have given the map so far.
+class _Profile extends StatelessWidget {
+  const _Profile(this.name, {required this.live, required this.rated});
+
+  final String name;
+
+  /// Null until loaded.
+  final int? live;
+  final int rated;
+
+  @override
+  Widget build(BuildContext context) {
+    const soft = Color(0xFFB4C0DC);
+    Widget stat(int n, String label) => MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              RollingNumber(
+                n.toDouble(),
+                style: context.texts.displaySmall
+                    ?.copyWith(color: AppPalette.mango),
+              ),
+              Text(label,
+                  style: context.texts.labelMedium?.copyWith(color: soft)),
+            ],
+          ),
+        );
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(Insets.xl),
+      decoration: BoxDecoration(
+        color: context.palette.dock,
+        borderRadius: BorderRadius.circular(Radii.xl),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(name,
+              style:
+                  context.texts.headlineMedium?.copyWith(color: Colors.white)),
+          const SizedBox(height: Insets.lg),
+          Wrap(
+            spacing: Insets.xxl,
+            runSpacing: Insets.md,
+            children: [
+              stat(live ?? 0, 'on the map'),
+              stat(rated, 'rated'),
+            ],
+          ),
+          const SizedBox(height: Insets.lg),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: const BorderSide(color: soft, width: 1.5),
+            ),
+            onPressed: context.session.signOut,
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Submission extends StatelessWidget {
   const _Submission(
     this.bidet, {
@@ -271,8 +306,8 @@ class _Submission extends StatelessWidget {
     };
     final published = bidet.status == BidetStatus.approved;
 
-    return Card.outlined(
-      margin: const EdgeInsets.only(bottom: Insets.md),
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onOpen,
@@ -289,7 +324,7 @@ class _Submission extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(bidet.placeName, style: context.texts.titleSmall),
+                        Text(bidet.placeName, style: context.texts.titleMedium),
                         Text(bidet.floor, style: context.texts.bodySmall),
                         const SizedBox(height: Insets.xs),
                         Fact(icon, label, color: color, strong: true),

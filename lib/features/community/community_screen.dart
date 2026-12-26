@@ -97,12 +97,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
             return RefreshIndicator(
               onRefresh: _load,
               child: ListView(
-                padding: EdgeInsets.zero,
+                padding:
+                    EdgeInsets.only(bottom: context.bottomInset + Insets.xl),
                 children: [
                   _Hero(bidets),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
-                        Insets.lg, Insets.xl, Insets.lg, Insets.xxl),
+                        Insets.lg, Insets.xl, Insets.lg, 0),
                     child: context.isWide
                         ? ContentColumn(
                             maxWidth: 1040,
@@ -187,66 +188,66 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const white = Colors.white;
     final ratings = bidets.fold(0, (n, b) => n + b.ratingCount);
-    Widget stat(int n, String label) => MergeSemantics(
+    // On cards, so the figures stay readable over moving water.
+    Widget stat(int n, String label) => Expanded(
+          child: MergeSemantics(
+            child: Panel(
+              padding: const EdgeInsets.all(Insets.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  RollingNumber(n.toDouble(),
+                      style: context.texts.displaySmall),
+                  Text(label, style: context.texts.labelMedium),
+                ],
+              ),
+            ),
+          ),
+        );
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+            Insets.lg, Insets.xl, Insets.lg, 0),
+        child: ContentColumn(
+          maxWidth: context.isWide ? 1040 : Insets.column,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              RollingNumber(n.toDouble(),
-                  style: context.texts.displaySmall?.copyWith(color: white)),
-              Text(label,
-                  style: context.texts.labelMedium?.copyWith(color: white)),
-            ],
-          ),
-        );
-    return Pool(
-      ambient: true,
-      scrim: const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        // Strong enough that white text passes AA even over a white glint.
-        stops: [0, 0.22, 0.45, 0.7, 1],
-        colors: [
-          Color(0x00042B30),
-          Color(0x1A042B30),
-          Color(0x99042B30),
-          Color(0xB3042B30),
-          Color(0xBF042B30),
-        ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.all(Insets.lg),
-          child: ContentColumn(
-            maxWidth: context.isWide ? 1040 : Insets.column,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Align(
-                  alignment: Alignment.centerRight,
-                  child: PoolPauseButton(),
-                ),
-                SizedBox(height: context.isWide ? 90 : 64),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'Rated by the people\nwho use them',
-                    style: context.texts.displaySmall?.copyWith(color: white),
+              Semantics(
+                header: true,
+                child: Text('Rated by the people who use them',
+                    style: context.texts.displaySmall),
+              ),
+              const SizedBox(height: Insets.lg),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(Radii.xl),
+                child: Pool(
+                  ambient: true,
+                  child: Padding(
+                    padding: const EdgeInsets.all(Insets.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const PoolPauseButton(),
+                        SizedBox(height: context.isWide ? 90 : 56),
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              stat(bidets.length, 'bidets mapped'),
+                              const SizedBox(width: Insets.sm),
+                              stat(ratings, 'ratings given'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: Insets.lg),
-                Wrap(
-                  spacing: Insets.xxl,
-                  runSpacing: Insets.sm,
-                  children: [
-                    stat(bidets.length, 'bidets mapped'),
-                    stat(ratings, 'ratings given'),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -266,7 +267,10 @@ class _TopContributors extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionTitle('Top contributors'),
-        const SizedBox(height: Insets.sm),
+        const SizedBox(height: Insets.md),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          child: Column(children: [
         for (final (i, p) in people.indexed)
           SpringIn(
             once: 'top-${p.name}',
@@ -302,6 +306,8 @@ class _TopContributors extends StatelessWidget {
               ),
             ),
           ),
+          ]),
+        ),
       ],
     );
   }
@@ -318,7 +324,7 @@ class _Unrated extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SectionTitle('Be the first to rate'),
-          const SizedBox(height: Insets.xs),
+          const SizedBox(height: Insets.md),
           for (final b in bidets)
             Pressable(child: BidetTile(bidet: b, onTap: () => onOpen(b.id))),
         ],

@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:san_bidet_cebu/core/ui.dart';
 
 /// WCAG 2 contrast ratio.
@@ -11,10 +10,6 @@ double contrast(Color a, Color b) {
 }
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  GoogleFonts.config.allowRuntimeFetching = false;
-  setUpAll(GoogleFonts.pendingFonts);
-
   for (final (name, theme) in [('light', AppTheme.light), ('dark', AppTheme.dark)]) {
     test('$name theme text meets WCAG AA', () {
       final c = theme.colorScheme;
@@ -24,7 +19,19 @@ void main() {
         'secondary text': (c.onSurfaceVariant, c.surfaceContainerLow),
         'primary button': (c.onPrimary, c.primary),
         'text button': (c.primary, c.surface),
-        'selected chip': (c.onPrimaryContainer, c.primaryContainer),
+        'on tint': (c.onPrimaryContainer, c.primaryContainer),
+        'card text': (c.onSurfaceVariant, p.card),
+        'spray on card': (p.spray, p.card),
+        'seat on card': (p.seat, p.card),
+        'tabo on card': (p.tabo, p.card),
+        'open on card': (p.positive, p.card),
+        'closing soon on card': (p.caution, p.card),
+        'closed on card': (c.error, p.card),
+        'main action': (AppPalette.ink, AppPalette.mango),
+        'dock': (const Color(0xFFB4C0DC), p.dock),
+        'score on spray': (p.card, p.spray),
+        'score on seat': (p.card, p.seat),
+        'score on tabo': (p.card, p.tabo),
         'selected row secondary': (c.onSurfaceVariant, c.primaryContainer),
         'amenity': (c.onSurface, c.secondaryContainer),
         'error': (c.error, c.surfaceContainerLow),

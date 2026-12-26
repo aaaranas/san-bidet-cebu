@@ -22,12 +22,12 @@ class Initial extends StatelessWidget {
       child: CircleAvatar(
         radius: radius,
         backgroundColor: color,
-        foregroundColor: context.colors.surface,
+        foregroundColor: context.palette.card,
         child: Text(
           name.isEmpty ? '?' : name.characters.first.toUpperCase(),
           textScaler: TextScaler.noScaling,
           style: context.texts.titleMedium?.copyWith(
-            color: context.colors.surface,
+            color: context.palette.card,
             fontSize: radius * 0.85,
           ),
         ),
@@ -90,12 +90,11 @@ class _ReviewCardState extends State<ReviewCard> {
   @override
   Widget build(BuildContext context) {
     final r = _review;
-    final c = context.colors;
     final open = widget.onOpen;
     return Pressable(
       depth: open == null ? 0 : 0.02,
       child: Material(
-        color: c.surfaceContainerLow,
+        color: context.palette.card,
         borderRadius: BorderRadius.circular(Radii.lg),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -186,15 +185,15 @@ class ScorePill extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: context.colors.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(Radii.sm),
+            color: context.colors.surfaceContainer,
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.star_rounded, size: 17, color: context.palette.star),
+              Icon(Icons.star_rounded, size: 20, color: context.palette.star),
               const SizedBox(width: 3),
-              Text(score.toStringAsFixed(1), style: context.texts.labelMedium),
+              Text(score.toStringAsFixed(1), style: context.texts.titleMedium),
             ],
           ),
         ),

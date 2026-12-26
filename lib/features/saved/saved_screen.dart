@@ -42,7 +42,8 @@ class SavedScreen extends StatelessWidget {
               );
             }
             return ListView(
-              padding: const EdgeInsets.all(Insets.sm),
+              padding: EdgeInsets.fromLTRB(Insets.lg, Insets.sm, Insets.lg,
+                  context.bottomInset + Insets.lg),
               children: [
                 for (final r in results)
                   ContentColumn(

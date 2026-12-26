@@ -3,8 +3,8 @@
     "short_name": "SanBidet",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#FFFFFF",
-    "theme_color": "#0B6B45",
+    "background_color": "#EDF1F7",
+    "theme_color": "#1B3FE4",
     "description": "Crowdsourced bidet locations across Cebu — added by the community and checked before they go live.",
     "prefer_related_applications": false,
     "icons": [

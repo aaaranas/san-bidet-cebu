@@ -1,6 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
 
 import '../data/models/bidet.dart';
 import '../widgets/motion.dart';
@@ -20,10 +20,10 @@ abstract final class Insets {
 }
 
 abstract final class Radii {
-  static const sm = 10.0;
-  static const md = 14.0;
-  static const lg = 20.0;
-  static const xl = 28.0;
+  static const sm = 14.0;
+  static const md = 18.0;
+  static const lg = 24.0;
+  static const xl = 32.0;
 }
 
 /// Colours that carry meaning beyond Material's roles. Every one is readable
@@ -38,7 +38,14 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.positive,
     required this.caution,
     required this.star,
+    required this.card,
+    required this.dock,
+    required this.floating,
   });
+
+  /// For the one thing on a screen that most people came to do.
+  static const mango = Color(0xFFFFC21A);
+  static const ink = Color(0xFF0B1838);
 
   final Color spray;
   final Color seat;
@@ -49,22 +56,38 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// Decorative only: stars always sit next to the figure.
   final Color star;
 
+  /// Cards and text fields.
+  final Color card;
+
+  /// The navigation bar, dark in both themes.
+  final Color dock;
+
+  /// Buttons and fields over the map. Lighter than a card at night, since a
+  /// shadow does not show there.
+  final Color floating;
+
   static const light = AppPalette(
-    spray: Color(0xFF0B6F66),
-    seat: Color(0xFF6A48C7),
-    tabo: Color(0xFF1F62A8),
-    positive: Color(0xFF0B6B45),
-    caution: Color(0xFF855300),
-    star: Color(0xFFC98A00),
+    spray: Color(0xFF1B3FE4),
+    seat: Color(0xFFB0126B),
+    tabo: Color(0xFF00706B),
+    positive: Color(0xFF006B4A),
+    caution: Color(0xFF8A4B00),
+    star: Color(0xFFE09A00),
+    card: Colors.white,
+    dock: ink,
+    floating: Colors.white,
   );
 
   static const dark = AppPalette(
-    spray: Color(0xFF5AD3C7),
-    seat: Color(0xFFB7A3FF),
-    tabo: Color(0xFF86BDFF),
-    positive: Color(0xFF63DBA7),
-    caution: Color(0xFFF2B84B),
-    star: Color(0xFFF2B84B),
+    spray: Color(0xFFA5B8FF),
+    seat: Color(0xFFFF9CCB),
+    tabo: Color(0xFF63DDD3),
+    positive: Color(0xFF6FE3B0),
+    caution: Color(0xFFFFC46B),
+    star: mango,
+    card: Color(0xFF15203F),
+    dock: Color(0xFF223056),
+    floating: Color(0xFF223056),
   );
 
   Color forType(BidetType type) => switch (type) {
@@ -93,6 +116,9 @@ extension ThemeContext on BuildContext {
   AppPalette get palette => Theme.of(this).extension<AppPalette>()!;
 
   /// Wide enough for a side rail and a list beside the map.
+  /// What the floating dock, or the phone's own bar, covers at the bottom.
+  double get bottomInset => MediaQuery.paddingOf(this).bottom;
+
   bool get isWide => MediaQuery.sizeOf(this).width >= 900;
 
   /// Honours the system's "reduce motion" setting.
@@ -105,70 +131,66 @@ abstract final class AppTheme {
   static final light = _build(_lightScheme, AppPalette.light);
   static final dark = _build(_darkScheme, AppPalette.dark);
 
-  /// Waits for the bundled fonts. Laying text out before they arrive measures
-  /// it in a fallback font, which leaves chip labels cut short.
-  static Future<void> loadFonts() => GoogleFonts.pendingFonts([light, dark]);
-
-  /// Neutral surfaces with one brand green, so on the map the colours that
-  /// stand out are the pins.
+  /// Porcelain, pool blue and Cebu mango. Mango is not in the scheme: it is
+  /// kept for [AppPalette.mango]'s single use, so that it stays noticeable.
   static const _lightScheme = ColorScheme(
     brightness: Brightness.light,
-    primary: Color(0xFF0B6B45),
+    primary: Color(0xFF1B3FE4),
     onPrimary: Colors.white,
-    primaryContainer: Color(0xFFD5F2E3),
-    onPrimaryContainer: Color(0xFF053D27),
-    secondary: Color(0xFF3F4A45),
+    primaryContainer: Color(0xFFDAE3FF),
+    onPrimaryContainer: Color(0xFF0C1F85),
+    secondary: AppPalette.ink,
     onSecondary: Colors.white,
-    secondaryContainer: Color(0xFFE3EEE8),
-    onSecondaryContainer: Color(0xFF16231D),
-    error: Color(0xFFB3261E),
+    secondaryContainer: Color(0xFFDDE5F2),
+    onSecondaryContainer: AppPalette.ink,
+    error: Color(0xFFC01B2E),
     onError: Colors.white,
-    errorContainer: Color(0xFFFBE4E2),
-    onErrorContainer: Color(0xFF6B120C),
-    surface: Colors.white,
-    onSurface: Color(0xFF17191A),
-    onSurfaceVariant: Color(0xFF555B5E),
+    errorContainer: Color(0xFFFFE1E3),
+    onErrorContainer: Color(0xFF6B0A17),
+    surface: Color(0xFFEDF1F7),
+    onSurface: AppPalette.ink,
+    onSurfaceVariant: Color(0xFF475372),
     surfaceContainerLowest: Colors.white,
-    surfaceContainerLow: Color(0xFFF7F8F8),
-    surfaceContainer: Color(0xFFF2F4F4),
-    surfaceContainerHigh: Color(0xFFECEEEE),
-    surfaceContainerHighest: Color(0xFFE5E8E8),
-    outline: Color(0xFF7A8184),
-    outlineVariant: Color(0xFFDDE1E1),
-    inverseSurface: Color(0xFF232627),
-    onInverseSurface: Color(0xFFF3F5F5),
-    inversePrimary: Color(0xFF63DBA7),
-    shadow: Colors.black,
-    scrim: Colors.black,
+    surfaceContainerLow: Colors.white,
+    surfaceContainer: Color(0xFFE3E9F3),
+    surfaceContainerHigh: Color(0xFFDAE2EF),
+    surfaceContainerHighest: Color(0xFFD3DCEB),
+    outline: Color(0xFF75819F),
+    outlineVariant: Color(0xFFCDD6E5),
+    inverseSurface: AppPalette.ink,
+    onInverseSurface: Colors.white,
+    inversePrimary: AppPalette.mango,
+    shadow: AppPalette.ink,
+    scrim: AppPalette.ink,
   );
 
   static const _darkScheme = ColorScheme(
     brightness: Brightness.dark,
-    primary: Color(0xFF63DBA7),
-    onPrimary: Color(0xFF00301D),
-    primaryContainer: Color(0xFF0E4A32),
-    onPrimaryContainer: Color(0xFFC6F5DD),
-    secondary: Color(0xFFBECAC4),
-    onSecondary: Color(0xFF1F2A25),
-    secondaryContainer: Color(0xFF2B3933),
-    onSecondaryContainer: Color(0xFFDCEBE3),
-    error: Color(0xFFFFB4AB),
-    onError: Color(0xFF5A0F0A),
-    errorContainer: Color(0xFF4A1B17),
-    onErrorContainer: Color(0xFFFFDAD5),
-    surface: Color(0xFF131516),
-    onSurface: Color(0xFFECEEEE),
-    onSurfaceVariant: Color(0xFFADB4B6),
-    surfaceContainerLowest: Color(0xFF0D0F0F),
-    surfaceContainerLow: Color(0xFF181B1C),
-    surfaceContainer: Color(0xFF1D2021),
-    surfaceContainerHigh: Color(0xFF26292B),
-    surfaceContainerHighest: Color(0xFF303436),
-    outline: Color(0xFF878F92),
-    outlineVariant: Color(0xFF34393B),
-    inverseSurface: Color(0xFFECEEEE),
-    onInverseSurface: Color(0xFF1B1D1E),
-    inversePrimary: Color(0xFF0B6B45),
+    primary: Color(0xFFA5B8FF),
+    onPrimary: Color(0xFF08145C),
+    primaryContainer: Color(0xFF273C8F),
+    onPrimaryContainer: Color(0xFFE3E9FF),
+    secondary: Color(0xFFD5DEF2),
+    onSecondary: AppPalette.ink,
+    secondaryContainer: Color(0xFF26345C),
+    onSecondaryContainer: Color(0xFFE6ECFA),
+    error: Color(0xFFFFB0B6),
+    onError: Color(0xFF5C0714),
+    errorContainer: Color(0xFF5A1722),
+    onErrorContainer: Color(0xFFFFDADD),
+    surface: Color(0xFF0A1128),
+    onSurface: Color(0xFFEFF3FC),
+    onSurfaceVariant: Color(0xFFB4C0DC),
+    surfaceContainerLowest: Color(0xFF070C1D),
+    surfaceContainerLow: Color(0xFF15203F),
+    surfaceContainer: Color(0xFF1A264A),
+    surfaceContainerHigh: Color(0xFF223056),
+    surfaceContainerHighest: Color(0xFF2C3B66),
+    outline: Color(0xFF8593B8),
+    outlineVariant: Color(0xFF2C3B66),
+    inverseSurface: Color(0xFFEFF3FC),
+    onInverseSurface: AppPalette.ink,
+    inversePrimary: Color(0xFF1B3FE4),
     shadow: Colors.black,
     scrim: Colors.black,
   );
@@ -182,10 +204,9 @@ abstract final class AppTheme {
       visualDensity: VisualDensity.standard,
     );
     final text = _text(base.textTheme, c);
-    const button = Size(48, 48);
-    final shape =
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.md));
-    const pad = EdgeInsets.symmetric(horizontal: 18, vertical: 12);
+    const button = Size(48, 52);
+    const shape = StadiumBorder();
+    const pad = EdgeInsets.symmetric(horizontal: 22, vertical: 14);
 
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
@@ -211,9 +232,13 @@ abstract final class AppTheme {
         backgroundColor: c.surface,
         foregroundColor: c.onSurface,
         elevation: 0,
-        scrolledUnderElevation: 1,
+        scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: text.titleLarge,
+        toolbarHeight: 72,
+        titleTextStyle: text.headlineMedium,
+        systemOverlayStyle: c.brightness == Brightness.light
+            ? SystemUiOverlayStyle.dark
+            : SystemUiOverlayStyle.light,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -229,7 +254,7 @@ abstract final class AppTheme {
           padding: pad,
           shape: shape,
           foregroundColor: c.onSurface,
-          side: BorderSide(color: c.outline),
+          side: BorderSide(color: c.outline, width: 1.5),
           textStyle: text.labelLarge,
         ),
       ),
@@ -241,20 +266,23 @@ abstract final class AppTheme {
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: c.surface,
-        selectedColor: c.primaryContainer,
-        side: BorderSide(color: c.outlineVariant),
-        shape: const StadiumBorder(),
-        labelStyle: text.labelMedium?.copyWith(color: c.onSurface),
-        secondaryLabelStyle:
-            text.labelMedium?.copyWith(color: c.onPrimaryContainer),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        backgroundColor: palette.card,
+        selectedColor: c.primary,
+        checkmarkColor: c.onPrimary,
+        side: BorderSide.none,
+        shape: shape,
+        labelStyle: text.labelMedium?.copyWith(
+          color: WidgetStateColor.resolveWith((states) =>
+              states.contains(WidgetState.selected) ? c.onPrimary : c.onSurface),
+        ),
+        secondaryLabelStyle: text.labelMedium?.copyWith(color: c.onPrimary),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: c.surfaceContainerLow,
+        fillColor: palette.card,
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
         border: border(c.outline),
         enabledBorder: border(c.outline),
         focusedBorder: border(c.primary, 2),
@@ -263,18 +291,32 @@ abstract final class AppTheme {
         errorMaxLines: 3,
         helperMaxLines: 3,
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: c.surface,
-        indicatorColor: c.primaryContainer,
+      cardTheme: CardThemeData(
+        color: palette.card,
         elevation: 0,
-        height: 68,
-        labelTextStyle: WidgetStatePropertyAll(text.labelSmall),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.lg),
+        ),
       ),
-      navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: c.surface,
-        indicatorColor: c.primaryContainer,
-        selectedLabelTextStyle: text.labelSmall,
-        unselectedLabelTextStyle: text.labelSmall,
+      tabBarTheme: TabBarThemeData(
+        labelStyle: text.labelLarge,
+        unselectedLabelStyle: text.labelLarge,
+        labelColor: c.onSurface,
+        unselectedLabelColor: c.onSurfaceVariant,
+        dividerColor: Colors.transparent,
+        splashBorderRadius: BorderRadius.circular(Radii.sm),
+        indicatorSize: TabBarIndicatorSize.label,
+        indicator: UnderlineTabIndicator(
+          borderRadius: BorderRadius.circular(2),
+          borderSide: BorderSide(color: c.primary, width: 4),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: palette.card,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.md),
+        ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: c.surface,
@@ -298,43 +340,46 @@ abstract final class AppTheme {
         backgroundColor: c.inverseSurface,
         contentTextStyle: text.bodyMedium?.copyWith(color: c.onInverseSurface),
         actionTextColor: c.inversePrimary,
-        shape: shape,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.md),
+        ),
       ),
       tooltipTheme: const TooltipThemeData(waitDuration: Duration(milliseconds: 400)),
     );
   }
 
-  /// Bricolage Grotesque for headings, Plus Jakarta Sans for reading. Nothing
-  /// below 12px.
+  /// Funnel Display for names, headings and figures, Funnel Sans for reading.
+  /// Nothing below 12px.
   static TextTheme _text(TextTheme base, ColorScheme c) {
-    TextStyle head(double size, [FontWeight w = FontWeight.w700]) =>
-        GoogleFonts.bricolageGrotesque(
+    TextStyle head(double size, [FontWeight w = FontWeight.w700]) => TextStyle(
+          fontFamily: 'Funnel Display',
           fontSize: size,
           fontWeight: w,
-          height: 1.2,
-          letterSpacing: -0.4,
+          height: 1.1,
+          letterSpacing: size * -0.022,
           color: c.onSurface,
         );
     TextStyle read(double size, [FontWeight w = FontWeight.w400, Color? color]) =>
-        GoogleFonts.plusJakartaSans(
+        TextStyle(
+          fontFamily: 'Funnel Sans',
           fontSize: size,
           fontWeight: w,
-          height: 1.45,
+          height: 1.4,
           letterSpacing: 0,
           color: color ?? c.onSurface,
         );
     return base.copyWith(
-      displaySmall: head(34, FontWeight.w800),
-      headlineMedium: head(28),
-      headlineSmall: head(24),
-      titleLarge: head(20),
-      titleMedium: read(16, FontWeight.w700),
-      titleSmall: read(14.5, FontWeight.w700),
-      bodyLarge: read(16),
-      bodyMedium: read(14.5),
-      bodySmall: read(13, FontWeight.w400, c.onSurfaceVariant),
-      labelLarge: read(15, FontWeight.w700),
-      labelMedium: read(13.5, FontWeight.w600),
+      displaySmall: head(38, FontWeight.w800),
+      headlineMedium: head(30, FontWeight.w800),
+      headlineSmall: head(25, FontWeight.w800),
+      titleLarge: head(21),
+      titleMedium: head(18),
+      titleSmall: read(15.5, FontWeight.w700),
+      bodyLarge: read(17),
+      bodyMedium: read(15.5),
+      bodySmall: read(14, FontWeight.w400, c.onSurfaceVariant),
+      labelLarge: read(16, FontWeight.w700),
+      labelMedium: read(14.5, FontWeight.w600),
       labelSmall: read(12, FontWeight.w600),
     );
   }

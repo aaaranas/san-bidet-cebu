@@ -14,6 +14,8 @@ Future<ReportDraft?> showReportSheet(BuildContext context) =>
 Future<T?> _show<T>(BuildContext context, Widget child) =>
     showModalBottomSheet<T>(
       context: context,
+      // Above the dock.
+      useRootNavigator: true,
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,

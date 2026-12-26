@@ -22,8 +22,9 @@ class BaseMap extends StatelessWidget {
   final List<Widget> layers;
   final EdgeInsets attributionPadding;
 
-  static final _day = _tone(light: 1, color: 0.5, offset: 5);
-  static final _night = _tone(light: -0.85, color: 0.25, offset: 240);
+  // Pale and slightly blue by day, deep navy by night.
+  static final _day = _tone(light: 0.92, color: 0.4, offset: [12, 18, 30]);
+  static final _night = _tone(light: -0.8, color: 0.25, offset: [208, 220, 250]);
 
   /// Scales brightness by [light] and keeps [color] of the difference between
   /// each channel and that brightness. A negative [light] inverts the map while
@@ -31,7 +32,7 @@ class BaseMap extends StatelessWidget {
   static ColorFilter _tone({
     required double light,
     required double color,
-    required double offset,
+    required List<double> offset,
   }) {
     const luma = [0.2126, 0.7152, 0.0722];
     return ColorFilter.matrix([
@@ -39,7 +40,7 @@ class BaseMap extends StatelessWidget {
         for (var col = 0; col < 3; col++)
           (light - color) * luma[col] + (row == col ? color : 0),
         0,
-        offset,
+        offset[row],
       ],
       0, 0, 0, 1, 0,
     ]);
@@ -116,9 +117,9 @@ Marker userMarker(LatLng at) => Marker(
         label: 'You are here',
         child: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF1A73E8),
+            color: AppPalette.mango,
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 4),
+            border: Border.all(color: AppPalette.ink, width: 6),
             boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6)],
           ),
         ),
@@ -169,17 +170,15 @@ class _PinPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // The logo's water drop, upside down.
     final r = size.width / 2 - 2;
-    final center = Offset(size.width / 2, size.width / 2);
-    final path = Path.combine(
-      PathOperation.union,
-      Path()..addOval(Rect.fromCircle(center: center, radius: r)),
-      Path()
-        ..moveTo(center.dx - r * 0.62, center.dy + r * 0.72)
-        ..lineTo(center.dx, size.height - 1)
-        ..lineTo(center.dx + r * 0.62, center.dy + r * 0.72)
-        ..close(),
-    );
+    final cx = size.width / 2, cy = size.width / 2, tip = size.height - 1;
+    final path = Path()
+      ..moveTo(cx - r, cy)
+      ..arcToPoint(Offset(cx + r, cy), radius: Radius.circular(r))
+      ..cubicTo(cx + r, cy + r * 0.62, cx + r * 0.2, tip, cx, tip)
+      ..cubicTo(cx - r * 0.2, tip, cx - r, cy + r * 0.62, cx - r, cy)
+      ..close();
     canvas
       ..drawShadow(path, Colors.black, 4, false)
       ..drawPath(path, Paint()..color = color)
@@ -187,7 +186,7 @@ class _PinPainter extends CustomPainter {
         path,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
+          ..strokeWidth = 2.5
           ..color = border,
       );
   }
@@ -208,7 +207,10 @@ class SpotMap extends StatelessWidget {
     this.color,
     this.onTap,
     this.label = 'Map of this location',
+    this.radius = Radii.lg,
   });
+
+  final double radius;
 
   final LatLng point;
   final double height;
@@ -225,7 +227,7 @@ class SpotMap extends StatelessWidget {
         onTap: onTap,
         excludeSemantics: true,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(Radii.md),
+          borderRadius: BorderRadius.circular(radius),
           child: SizedBox(
             height: height,
             child: Stack(
@@ -244,13 +246,14 @@ class SpotMap extends StatelessWidget {
                       markers: [
                         Marker(
                           point: point,
-                          width: 40,
-                          height: PinShape.heightFor(40),
+                          width: 46,
+                          height: PinShape.heightFor(46),
                           alignment: Alignment.topCenter,
                           child: PinShape(
                             color: color ?? context.colors.primary,
-                            foreground: context.colors.onPrimary,
+                            foreground: context.palette.card,
                             icon: icon,
+                            size: 46,
                           ),
                         ),
                       ],

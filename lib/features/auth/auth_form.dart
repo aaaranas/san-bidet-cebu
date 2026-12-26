@@ -23,97 +23,116 @@ class AuthPage extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        extendBodyBehindAppBar: true,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          leading: BackButton(
+  Widget build(BuildContext context) {
+    final form = SafeArea(
+      top: context.isWide,
+      child: Padding(
+        padding: const EdgeInsets.all(Insets.xl),
+        child: SpringIn(
+          child: ContentColumn(
+            maxWidth: 420,
+            // Lets password managers offer and save details for the form.
+            child: AutofillGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(title, style: context.texts.displaySmall),
+                  ),
+                  const SizedBox(height: Insets.sm),
+                  Text(
+                    subtitle,
+                    style: context.texts.bodyLarge
+                        ?.copyWith(color: context.colors.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: Insets.xl),
+                  ...children,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        leadingWidth: 68,
+        leading: Center(
+          child: BackButton(
             style: IconButton.styleFrom(
-              backgroundColor: const Color(0x99042B30),
-              foregroundColor: Colors.white,
+              backgroundColor: context.palette.card,
+              foregroundColor: context.colors.onSurface,
             ),
             onPressed: () =>
                 context.canPop() ? context.pop() : context.go(Routes.explore),
           ),
         ),
-        body: SingleChildScrollView(
-          child: Column(
-            children: [
-              const _BrandPool(),
-              Padding(
-                padding: const EdgeInsets.all(Insets.xl),
-                child: SpringIn(
-                  child: ContentColumn(
-                    maxWidth: 420,
-                    // Lets password managers offer and save details for the form.
-                    child: AutofillGroup(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                    Semantics(
-                      header: true,
-                      child: Text(title, style: context.texts.headlineMedium),
-                    ),
-                    const SizedBox(height: Insets.sm),
-                    Text(
-                      subtitle,
-                      style: context.texts.bodyLarge
-                          ?.copyWith(color: context.colors.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: Insets.xl),
-                    ...children,
-                        ],
+      ),
+      body: context.isWide
+          ? Row(
+              children: [
+                const Expanded(
+                  child: Pool(child: Center(child: _NameCard(large: true))),
+                ),
+                Expanded(
+                  child: Center(child: SingleChildScrollView(child: form)),
+                ),
+              ],
+            )
+          : SingleChildScrollView(
+              child: Column(
+                children: [
+                  ClipRRect(
+                    borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(Radii.xl)),
+                    child: const Pool(
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: SafeArea(
+                          bottom: false,
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                                Insets.lg, 80, Insets.lg, Insets.xl),
+                            child: Center(child: _NameCard()),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-}
-
-/// The name on the water, above the form.
-class _BrandPool extends StatelessWidget {
-  const _BrandPool();
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius:
-            const BorderRadius.vertical(bottom: Radius.circular(Radii.xl)),
-        child: Pool(
-          scrim: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: [0, 0.3, 0.55, 1],
-            colors: [
-              Color(0x00042B30),
-              Color(0x1A042B30),
-              Color(0x99042B30),
-              Color(0xB3042B30),
-            ],
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 200),
-              child: const Padding(
-                padding: EdgeInsets.fromLTRB(
-                    Insets.xl, kToolbarHeight + Insets.lg, Insets.xl, Insets.xl),
-                child: ContentColumn(
-                  maxWidth: 420,
-                  child: Row(
-                    children: [
-                      BrandMark(size: 56),
-                      SizedBox(width: Insets.md),
-                      Flexible(child: Wordmark(size: 30, color: Colors.white)),
-                    ],
-                  ),
-                ),
+                  form,
+                ],
               ),
             ),
+    );
+  }
+}
+
+/// The logo and name on a card that floats on the water.
+class _NameCard extends StatelessWidget {
+  const _NameCard({this.large = false});
+
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        elevation: 10,
+        shadowColor: const Color(0x800B1838),
+        color: context.palette.card,
+        surfaceTintColor: Colors.transparent,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(large ? 20 : 12, large ? 20 : 12,
+              large ? 32 : 22, large ? 20 : 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BrandMark(size: large ? 84 : 56),
+              const SizedBox(width: Insets.lg),
+              Flexible(child: Wordmark(size: large ? 40 : 27)),
+            ],
           ),
         ),
       );

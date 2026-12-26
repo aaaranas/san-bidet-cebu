@@ -29,7 +29,7 @@ vec3 room(vec3 r) {
   float pane = smoothstep(0.24, 0.19, abs(w.x)) * smoothstep(0.27, 0.22, abs(w.y));
   float bars = smoothstep(0.008, 0.022, abs(w.x)) * smoothstep(0.008, 0.022, abs(w.y));
   float fill = smoothstep(0.62, 0.95, r.x) * smoothstep(0.7, 0.0, abs(r.y + 0.1));
-  return vec3(pane * bars) + vec3(0.55, 0.75, 0.75) * fill * 0.6;
+  return vec3(pane * bars) + vec3(0.60, 0.72, 0.88) * fill * 0.6;
 }
 
 void main() {
@@ -61,7 +61,7 @@ void main() {
     float fb = dot(n, B) - h - chop(B.xz);
 
     // Empty part: faint glass, darker towards the far wall.
-    col = mix(vec3(0.80, 0.93, 0.92), vec3(0.30, 0.45, 0.47), uNight) * 0.16;
+    col = mix(vec3(0.84, 0.90, 0.98), vec3(0.32, 0.40, 0.58), uNight) * 0.16;
     alpha = 0.16;
 
     if (fb < 0.0) {
@@ -70,12 +70,12 @@ void main() {
       float path = length(B - S);
 
       // Deeper water is darker; light gathers opposite the window.
-      vec3 water = vec3(0.70, 0.98, 0.95) * exp(-vec3(1.75, 0.42, 0.36) * path);
+      vec3 water = vec3(0.66, 0.90, 1.00) * exp(-vec3(1.90, 0.74, 0.12) * path);
       vec3 far = normalize(B);
       float pool = pow(max(dot(far, normalize(vec3(0.50, -0.72, -0.20))), 0.0), 4.0);
       float web = 0.6 + 0.4 * sin(B.x * 13.0 + uTime * 1.3 + 2.0 * sin(B.z * 9.0 - uTime))
           * sin(B.z * 11.0 - uTime * 1.1 + 2.0 * sin(B.x * 7.0));
-      water += vec3(0.75, 1.0, 0.88) * pool * web * 0.75;
+      water += vec3(0.70, 0.92, 1.0) * pool * web * 0.75;
 
       // Bubbles, only while it is being stirred.
       for (int i = 0; i < 9; i++) {
@@ -98,7 +98,7 @@ void main() {
             chop(S.xz) - chop(S.xz + vec2(0.0, e))) / e);
         vec3 rr = reflect(dir, wn);
         float fres = 0.05 + 0.95 * pow(1.0 - max(dot(-dir, wn), 0.0), 3.5);
-        vec3 above = mix(vec3(0.90, 1.0, 0.98), vec3(0.34, 0.56, 0.58), uNight);
+        vec3 above = mix(vec3(0.90, 0.97, 1.0), vec3(0.38, 0.52, 0.72), uNight);
         water = mix(water * 1.18, above, fres * 0.75);
         water += pow(max(dot(rr, normalize(vec3(-0.35, 0.62, -0.70))), 0.0), 50.0) * 0.55;
         // Water climbs the glass at its edge.
@@ -108,13 +108,13 @@ void main() {
       col = water * mix(1.0, 0.82, uNight);
       alpha = 0.97;
       // Bright line where the surface meets the near wall.
-      col += exp(-fa * fa * 2600.0) * vec3(0.45, 0.55, 0.52);
+      col += exp(-fa * fa * 2600.0) * vec3(0.45, 0.52, 0.58);
     }
   }
 
   // The glass itself.
   float rim = pow(r, 7.0);
-  vec3 tint = mix(vec3(0.36, 0.66, 0.65), vec3(0.45, 0.72, 0.72), uNight);
+  vec3 tint = mix(vec3(0.42, 0.56, 0.80), vec3(0.55, 0.68, 0.92), uNight);
   col = mix(col, tint, rim * 0.55);
   alpha = max(alpha, rim * 0.75);
   float wall = smoothstep(0.022, 0.0, abs(r - INNER));

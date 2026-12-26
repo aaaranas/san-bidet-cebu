@@ -17,25 +17,27 @@ class BrandMark extends StatelessWidget {
       );
 }
 
-/// "SanBidet Cebu" in the brand font, whose i is dotted with a water drop.
-/// That font is for the name only.
+/// The name in the brand font, whose i is dotted with a water drop. That font
+/// is for the name only.
 class Wordmark extends StatelessWidget {
-  const Wordmark({super.key, this.size = 28, this.color});
+  const Wordmark({super.key, this.size = 28});
 
-  final Color? color;
   final double size;
 
   @override
   Widget build(BuildContext context) => Semantics(
         header: true,
+        label: 'SanBidet Cebu',
+        excludeSemantics: true,
         child: Text(
-          'SanBidet Cebu',
+          'sanbidet cebu',
           style: TextStyle(
             fontFamily: 'SanBidet',
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w800,
             fontSize: size,
-            height: 1.2,
-            color: color ?? context.colors.primary,
+            height: 1.25,
+            letterSpacing: size * -0.022,
+            color: context.colors.onSurface,
           ),
         ),
       );

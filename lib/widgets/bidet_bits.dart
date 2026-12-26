@@ -22,10 +22,56 @@ class TypeBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(Radii.sm),
+        color: color,
+        borderRadius: BorderRadius.circular(size * 0.32),
       ),
-      child: Icon(iconForType(type), color: color, size: size * 0.5),
+      child: Icon(iconForType(type),
+          color: context.palette.card, size: size * 0.52),
+    );
+  }
+}
+
+/// The score in the colour of its type, matching its pin on the map. Shows
+/// the type's icon until somebody has rated it.
+class ScoreTile extends StatelessWidget {
+  const ScoreTile(this.bidet, {super.key, this.size = 58});
+
+  final Bidet bidet;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!bidet.isRated) {
+      return Semantics(
+        label: 'Not rated',
+        excludeSemantics: true,
+        child: TypeBadge(bidet.type, size: size),
+      );
+    }
+    final on = context.palette.card;
+    final score = bidet.rating.toStringAsFixed(1);
+    return Semantics(
+      label: 'Rated $score of 5 by ${bidet.ratingCount}',
+      excludeSemantics: true,
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: context.palette.forType(bidet.type),
+          borderRadius: BorderRadius.circular(size * 0.32),
+        ),
+        // Material, because it is drawn in mid-air while pages change.
+        child: Material(
+          type: MaterialType.transparency,
+          child: Text(
+            score,
+            textScaler: TextScaler.noScaling,
+            style: context.texts.headlineSmall
+                ?.copyWith(color: on, fontSize: size * 0.43),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -76,6 +122,7 @@ class OpenFact extends StatelessWidget {
   }
 }
 
+/// How many ratings stand behind the score in a [ScoreTile] next to it.
 class RatingFact extends StatelessWidget {
   const RatingFact(this.bidet, {super.key});
 
@@ -83,27 +130,10 @@ class RatingFact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!bidet.isRated) return const Fact(Icons.star_outline_rounded, 'Not rated');
-    final score = bidet.rating.toStringAsFixed(1);
-    return Semantics(
-      label: 'Rated $score of 5 by ${bidet.ratingCount}',
-      excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.star_rounded, size: 17, color: context.palette.star),
-          const SizedBox(width: 3),
-          Text(
-            score,
-            style: context.texts.bodySmall?.copyWith(
-              color: context.colors.onSurface,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          Text(' (${bidet.ratingCount})', style: context.texts.bodySmall),
-        ],
-      ),
-    );
+    final n = bidet.ratingCount;
+    return bidet.isRated
+        ? Fact(Icons.star_rounded, '$n rating${n == 1 ? '' : 's'}')
+        : const Fact(Icons.star_outline_rounded, 'Not rated');
   }
 }
 
@@ -125,62 +155,73 @@ class BidetTile extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: selected ? context.colors.primaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(Radii.md),
-        child: Row(
-          children: [
-            Expanded(
-              // Around the InkWell, so the tap action and the text end up on
-              // one labelled node.
-              child: MergeSemantics(
-                child: Semantics(
-                  button: true,
-                  selected: selected,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(Radii.md),
-                    onTap: onTap,
-                    child: Padding(
-                      padding: const EdgeInsets.all(Insets.md),
-                      child: _content(context),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Material(
+          color: selected
+              ? context.colors.primaryContainer
+              : context.palette.card,
+          borderRadius: BorderRadius.circular(Radii.lg),
+          clipBehavior: Clip.antiAlias,
+          child: Row(
+            children: [
+              Expanded(
+                // Around the InkWell, so the tap action and the text end up on
+                // one labelled node.
+                child: MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    selected: selected,
+                    child: InkWell(
+                      onTap: onTap,
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: _content(context),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            if (trailing != null) trailing!,
-          ],
+              if (trailing != null) trailing!,
+            ],
+          ),
         ),
       );
 
   Widget _content(BuildContext context) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TypeBadge(bidet.type),
-          const SizedBox(width: Insets.md),
+          ScoreTile(bidet),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   bidet.placeName,
-                  style: context.texts.titleSmall,
+                  style: context.texts.titleMedium,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                if (bidet.floor.isNotEmpty)
+                if (bidet.floor.isNotEmpty) ...[
+                  const SizedBox(height: 2),
                   Text(
                     bidet.floor,
                     style: context.texts.bodySmall,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                const SizedBox(height: Insets.xs),
+                ],
+                const SizedBox(height: 6),
                 Wrap(
                   spacing: Insets.md,
                   runSpacing: 2,
                   children: [
-                    RatingFact(bidet),
+                    Fact(
+                      iconForType(bidet.type),
+                      bidet.type.label,
+                      color: context.palette.forType(bidet.type),
+                      strong: true,
+                    ),
                     OpenFact(bidet.hours),
                     if (!bidet.isFree)
                       Fact(Icons.payments_outlined, bidet.feeLabel),
@@ -193,7 +234,7 @@ class BidetTile extends StatelessWidget {
             const SizedBox(width: Insets.sm),
             Text(
               Geo.formatDistance(meters!),
-              style: context.texts.labelMedium,
+              style: context.texts.titleMedium,
             ),
           ],
         ],
@@ -246,7 +287,7 @@ class DirectionsButton extends StatelessWidget {
   final Bidet bidet;
 
   @override
-  Widget build(BuildContext context) => FilledButton.icon(
+  Widget build(BuildContext context) => MainAction(child: FilledButton.icon(
         icon: const Icon(Icons.directions_walk),
         label: const Text('Directions'),
         onPressed: () async {
@@ -255,14 +296,15 @@ class DirectionsButton extends StatelessWidget {
             toast(context, 'Could not open a maps app on this device.');
           }
         },
-      );
+      ));
 }
 
 class BidetPhoto extends StatelessWidget {
-  const BidetPhoto(this.bidet, {super.key, this.height = 220});
+  const BidetPhoto(this.bidet, {super.key, this.height = 220, this.radius = Radii.lg});
 
   final Bidet bidet;
   final double height;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +319,7 @@ class BidetPhoto extends StatelessWidget {
       image: true,
       label: 'Photo of the bidet at ${bidet.placeName}',
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(Radii.md),
+        borderRadius: BorderRadius.circular(radius),
         child: CachedNetworkImage(
           imageUrl: bidet.imageUrl!,
           height: height,

@@ -10,6 +10,7 @@ import '../../core/ui.dart';
 import '../../data/models/bidet.dart';
 import '../../domain/bidet_query.dart';
 import '../../domain/geo.dart';
+import '../../state/bidet_store.dart';
 import '../../state/location_controller.dart';
 import '../../widgets/bidet_bits.dart';
 import '../../widgets/brand.dart';
@@ -39,7 +40,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool _mapReady = false;
   bool _framed = false;
 
-  static const _sheetLow = 0.2, _sheetMid = 0.42, _sheetHigh = 0.92;
+  static const _sheetLow = 0.3, _sheetMid = 0.48, _sheetHigh = 0.92;
+
+  /// Width of the list that floats over the map on wide screens.
+  static const _panel = 412.0;
 
   /// Read once in initState: dispose can no longer look it up.
   late final LocationController _location;
@@ -85,7 +89,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         coordinates: city.isEmpty ? all : city,
         // The space left between the search bar and the list.
         padding: context.isWide
-            ? const EdgeInsets.fromLTRB(60, 90, 90, 60)
+            ? const EdgeInsets.fromLTRB(_panel + 80, 90, 100, 60)
             : EdgeInsets.fromLTRB(36, 170, 90, covered + 16),
         maxZoom: 15,
       ),
@@ -103,8 +107,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   void _move(LatLng point, double zoom) {
-    // Shifted up on phones so the preview card does not cover the pin.
-    final offset = context.isWide ? Offset.zero : const Offset(0, -90);
+    // To the middle of the map that the list or the preview card leaves free.
+    final offset =
+        context.isWide ? const Offset(_panel / 2, 0) : const Offset(0, -120);
     _map.move(point, zoom, offset: offset);
   }
 
@@ -149,6 +154,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   void _openGroup(List<Bidet> bidets) => showModalBottomSheet<void>(
         context: context,
+        // Above the dock.
+        useRootNavigator: true,
         showDragHandle: true,
         isScrollControlled: true,
         builder: (ctx) => SafeArea(
@@ -209,7 +216,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         },
       );
 
-  Widget _buildMap(List<Result> results, Result? selected, {double bottom = 0}) =>
+  Widget _buildMap(List<Result> results, Result? selected, {required EdgeInsets covered}) =>
       BidetMap(
         controller: _map,
         results: results,
@@ -217,7 +224,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         selectedId: selected?.bidet.id,
         user: _location.point,
         showWalkRange: context.mapPrefs.walkRange,
-        attributionPadding: EdgeInsets.only(bottom: bottom),
+        attributionPadding: covered,
         onSelect: _select,
         onOpenGroup: _openGroup,
         onTapEmpty: _deselect,
@@ -238,6 +245,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
         scale: 0.92,
         child: BidetPreview(selected, onClose: _deselect),
       );
+
+  /// Nothing could be loaded, so there is nothing to sort or be near.
+  bool get _nothing => context.store.status == StoreStatus.failed;
 
   Widget _header(List<Result> results) => ResultsHeader(
         count: results.length,
@@ -288,20 +298,38 @@ class _ExploreScreenState extends State<ExploreScreen> {
       );
 
   Widget _wide(BuildContext context, List<Result> results, Result? selected) =>
-      Row(
+      Stack(
         children: [
-          SizedBox(
-            width: 400,
-            child: _focusStop(1, SafeArea(
-              left: false,
+          Positioned.fill(
+            child: _focusStop(
+              4,
+              _buildMap(
+                results,
+                selected,
+                covered: const EdgeInsets.only(left: _panel + Insets.lg),
+              ),
+            ),
+          ),
+          Positioned(
+            left: Insets.lg,
+            top: Insets.lg,
+            bottom: Insets.lg,
+            width: _panel,
+            child: _focusStop(1, Material(
+              elevation: 12,
+              shadowColor: const Color(0x800B1838),
+              color: context.colors.surface,
+              surfaceTintColor: Colors.transparent,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.circular(Radii.xl),
               child: CustomScrollView(
                 slivers: [
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
-                        Insets.lg, Insets.lg, Insets.lg, 0),
+                        Insets.lg, 20, Insets.lg, Insets.sm),
                     sliver: SliverList.list(
                       children: [
-                        const Wordmark(),
+                        const Wordmark(size: 32),
                         const SizedBox(height: Insets.md),
                         SearchField(
                           controller: _search,
@@ -313,8 +341,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           onChanged: _setQuery,
                           wrap: true,
                         ),
-                        const SizedBox(height: Insets.md),
-                        _header(results),
+                        const SizedBox(height: Insets.lg),
+                        if (!_nothing) _header(results),
                       ],
                     ),
                   ),
@@ -323,36 +351,23 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
             )),
           ),
-          const VerticalDivider(width: 1),
-          Expanded(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: _focusStop(4, _buildMap(results, selected)),
-                ),
-                Positioned(
-                  top: Insets.lg,
-                  right: Insets.lg,
-                  child: _focusStop(3, _mapButtons()),
-                ),
-                if (selected != null)
-                  Positioned(
-                    left: Insets.lg,
-                    right: Insets.lg,
-                    bottom: Insets.xxl,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 480),
-                        child: _focusStop(
-                          2,
-                          _preview(selected),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+          Positioned(
+            top: Insets.lg,
+            right: Insets.lg,
+            child: _focusStop(3, _mapButtons()),
           ),
+          if (selected != null)
+            Positioned(
+              left: _panel + Insets.lg * 2,
+              right: Insets.lg,
+              bottom: Insets.xxl,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: _focusStop(2, _preview(selected)),
+                ),
+              ),
+            ),
         ],
       );
 
@@ -367,9 +382,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   results,
                   selected,
                   // Keeps the map credit clear of whatever covers the bottom.
-                  bottom: selected == null
-                      ? box.maxHeight * _sheetMid
-                      : MediaQuery.textScalerOf(context).scale(205),
+                  covered: EdgeInsets.only(
+                    bottom: selected == null
+                        ? box.maxHeight * _sheetMid
+                        : context.bottomInset +
+                            MediaQuery.textScalerOf(context).scale(215),
+                  ),
                 ),
               ),
             ),
@@ -401,7 +419,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               Positioned(
                 left: Insets.md,
                 right: Insets.md,
-                bottom: Insets.md,
+                bottom: context.bottomInset + Insets.md,
                 child: _focusStop(
                   2,
                   _preview(selected),
@@ -422,7 +440,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         snap: true,
         snapSizes: const [_sheetMid],
         builder: (context, scroll) => Material(
-          elevation: 8,
+          elevation: 16,
+          shadowColor: const Color(0x800B1838),
           color: context.colors.surface,
           surfaceTintColor: Colors.transparent,
           clipBehavior: Clip.antiAlias,
@@ -437,7 +456,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   child: Column(
                     children: [
                       _SheetHandle(onTap: _toggleSheet),
-                      _header(results),
+                      if (!_nothing) _header(results),
                     ],
                   ),
                 ),
@@ -501,10 +520,11 @@ class BidetPreview extends StatelessWidget {
       container: true,
       liveRegion: true,
       child: Material(
-        elevation: 6,
-        color: context.colors.surface,
+        elevation: 12,
+        shadowColor: const Color(0x800B1838),
+        color: context.palette.card,
         surfaceTintColor: Colors.transparent,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.xl),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
               Insets.lg, Insets.sm, Insets.sm, Insets.lg),
@@ -517,7 +537,7 @@ class BidetPreview extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(top: Insets.sm),
-                    child: Hero(tag: 'badge-${b.id}', child: TypeBadge(b.type)),
+                    child: Hero(tag: 'badge-${b.id}', child: ScoreTile(b)),
                   ),
                   const SizedBox(width: Insets.md),
                   Expanded(
@@ -528,7 +548,7 @@ class BidetPreview extends StatelessWidget {
                         children: [
                           Text(
                             b.placeName,
-                            style: context.texts.titleMedium,
+                            style: context.texts.titleLarge,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),

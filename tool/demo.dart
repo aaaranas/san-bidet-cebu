@@ -12,10 +12,8 @@ library;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:san_bidet_cebu/app.dart';
-import 'package:san_bidet_cebu/core/theme.dart';
 import 'package:san_bidet_cebu/data/models/bidet.dart';
 import 'package:san_bidet_cebu/widgets/water.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,11 +22,10 @@ import '../test/fakes.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  GoogleFonts.config.allowRuntimeFetching = false;
   usePathUrlStrategy();
   SemanticsBinding.instance.ensureSemantics();
 
-  await (AppTheme.loadFonts(), Water.load()).wait;
+  await Water.load();
 
   final repo = FakeBidetRepository(_places())
     ..reports.add(

@@ -146,88 +146,145 @@ class _BidetDetailScreenState extends State<BidetDetailScreen> {
     final canEdit = bidet != null &&
         (session.isAdmin || (mine && bidet.status != BidetStatus.approved));
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(
+    final actions = [
+      if (canEdit)
+        IconButton(
+          tooltip: 'Edit',
+          icon: const Icon(Icons.edit_outlined),
+          onPressed: () async {
+            await context.push(Routes.editBidet(bidet.id));
+            if (mounted) _load();
+          },
+        ),
+      if (bidet != null) ...[
+        SaveButton(bidet),
+        if (bidet.status == BidetStatus.approved) ShareButton(bidet),
+      ],
+    ];
+    // Solid buttons, since they sit on a photo or a map.
+    final solid = IconButton.styleFrom(
+      backgroundColor: context.palette.card,
+      foregroundColor: context.colors.onSurface,
+    );
+    final bar = SliverAppBar(
+      pinned: true,
+      leadingWidth: 68,
+      leading: Center(
+        child: BackButton(
+          style: solid,
           onPressed: () =>
               context.canPop() ? context.pop() : context.go(Routes.explore),
         ),
-        actions: [
-          if (canEdit)
-            IconButton(
-              tooltip: 'Edit',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () async {
-                await context.push(Routes.editBidet(bidet.id));
-                if (mounted) _load();
-              },
-            ),
-          if (bidet != null) ...[
-            SaveButton(bidet),
-            if (bidet.status == BidetStatus.approved) ShareButton(bidet),
-          ],
-          const SizedBox(width: Insets.xs),
-        ],
       ),
-      body: bidet == null
-          ? _failed
-              ? EmptyState(
-                  icon: Icons.search_off,
-                  title: 'Bidet not found',
-                  message: 'It may have been taken down, or you may be offline.',
-                  action: FilledButton(
-                    onPressed: () => context.go(Routes.explore),
-                    child: const Text('Back to the map'),
-                  ),
-                )
-              : const Center(child: CircularProgressIndicator())
-          : ListenableBuilder(
-              listenable: context.location,
-              builder: (context, _) => RefreshIndicator(
-                onRefresh: _load,
-                child: _content(context, bidet),
-              ),
+      actions: [
+        for (final a in actions)
+          Padding(
+            padding: const EdgeInsets.only(right: Insets.sm),
+            child: IconButtonTheme(
+              data: IconButtonThemeData(style: solid),
+              child: a,
             ),
+          ),
+        const SizedBox(width: Insets.sm),
+      ],
+      expandedHeight: bidet == null || context.isWide ? null : 300,
+      flexibleSpace: bidet == null || context.isWide
+          ? null
+          : FlexibleSpaceBar(
+              // It also fills the space behind the status bar.
+              background: _banner(
+                  bidet, 300 + MediaQuery.paddingOf(context).top, 0),
+            ),
+    );
+
+    return Scaffold(
+      // Always in reach on phones, however far down the reviews someone is.
+      bottomNavigationBar: bidet == null || context.isWide
+          ? null
+          : SafeArea(
+              minimum: const EdgeInsets.all(Insets.md),
+              child: Row(children: [Expanded(child: DirectionsButton(bidet))]),
+            ),
+      body: ListenableBuilder(
+        listenable: context.location,
+        builder: (context, _) => RefreshIndicator(
+          onRefresh: _load,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              bar,
+              if (bidet != null)
+                SliverToBoxAdapter(child: _content(context, bidet))
+              else
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _failed
+                      ? EmptyState(
+                          icon: Icons.search_off,
+                          title: 'Bidet not found',
+                          message: 'It may have been taken down, or you may be '
+                              'offline.',
+                          action: FilledButton(
+                            onPressed: () => context.go(Routes.explore),
+                            child: const Text('Back to the map'),
+                          ),
+                        )
+                      : const Center(child: CircularProgressIndicator()),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
+  /// The photo, or the map if there is none.
+  Widget _banner(Bidet bidet, double height, double radius) =>
+      bidet.imageUrl != null
+          ? BidetPhoto(bidet, height: height, radius: radius)
+          : _spotMap(bidet, height, radius);
+
+  Widget _spotMap(Bidet bidet, double height, double radius) => SpotMap(
+        point: bidet.point,
+        height: height,
+        radius: radius,
+        icon: iconForType(bidet.type),
+        color: context.palette.forType(bidet.type),
+        label: 'Map of ${bidet.placeName}. Opens directions.',
+        onTap: () => const PlaceActions().openDirections(bidet),
+      );
+
   Widget _content(BuildContext context, Bidet bidet) {
+    const gap = SizedBox(height: Insets.lg);
+    final wide = context.isWide;
     final left = [
-      if (bidet.status != BidetStatus.approved) ...[
-        _StatusNotice(bidet),
-        const SizedBox(height: Insets.lg),
-      ],
-      if (bidet.imageUrl != null) ...[
-        BidetPhoto(bidet),
-        const SizedBox(height: Insets.lg),
+      if (bidet.status != BidetStatus.approved) ...[_StatusNotice(bidet), gap],
+      if (wide) ...[
+        _banner(bidet, 340, Radii.xl),
+        const SizedBox(height: Insets.xl),
       ],
       _Headline(bidet),
-      const SizedBox(height: Insets.lg),
-      SizedBox(width: double.infinity, child: DirectionsButton(bidet)),
-      const SizedBox(height: Insets.xl),
+      gap,
+      if (wide) ...[
+        SizedBox(width: double.infinity, child: DirectionsButton(bidet)),
+        gap,
+      ],
       _facts(context, bidet),
     ];
     final right = [
       if (bidet.status == BidetStatus.approved) ...[
-        _Freshness(bidet, busy: _confirming, onConfirm: _confirm),
-        const SizedBox(height: Insets.xl),
         _Ratings(bidet, mine: _myRating, onRate: _rate),
+        gap,
+        _Freshness(bidet, busy: _confirming, onConfirm: _confirm),
         _Reviews(
           _reviews ?? const [],
           mine: _myRating,
           onNeedAccount: () =>
               _requireAccount('Sign in to say a review helped.'),
         ),
-        const SizedBox(height: Insets.xl),
+        gap,
       ],
-      SpotMap(
-        point: bidet.point,
-        icon: iconForType(bidet.type),
-        color: context.palette.forType(bidet.type),
-        label: 'Map of ${bidet.placeName}. Opens directions.',
-        onTap: () => const PlaceActions().openDirections(bidet),
-      ),
-      const SizedBox(height: Insets.lg),
+      if (bidet.imageUrl != null) ...[_spotMap(bidet, 180, Radii.lg), gap],
       Text(
         [
           'Added ${formatDate(bidet.createdAt)}',
@@ -249,36 +306,29 @@ class _BidetDetailScreenState extends State<BidetDetailScreen> {
           children: children,
         );
 
-    return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
+    return Padding(
       padding: const EdgeInsets.fromLTRB(
-          Insets.lg, Insets.sm, Insets.lg, Insets.xxl),
-      child: context.isWide
+          Insets.lg, Insets.xl, Insets.lg, Insets.xxl),
+      child: wide
           ? ContentColumn(
-              maxWidth: 1040,
+              maxWidth: 1080,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(child: column(left)),
-                  const SizedBox(width: Insets.xxl),
+                  const SizedBox(width: Insets.xl),
                   Expanded(child: column(right)),
                 ],
               ),
             )
-          : ContentColumn(
-              child: column([
-                ...left,
-                const SizedBox(height: Insets.xl),
-                ...right,
-              ]),
-            ),
+          : ContentColumn(child: column([...left, gap, ...right])),
     );
   }
 
   Widget _facts(BuildContext context, Bidet b) {
     final schedule = b.hours.schedule;
     final note = b.hoursNote ?? '';
-    return Column(
+    return Panel(child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionTitle('Good to know'),
@@ -304,16 +354,20 @@ class _BidetDetailScreenState extends State<BidetDetailScreen> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: Insets.md, vertical: Insets.sm),
                   decoration: BoxDecoration(
-                    color: context.colors.secondaryContainer,
-                    borderRadius: BorderRadius.circular(Radii.sm),
+                    color: context.colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Text(a.label, style: context.texts.labelMedium),
+                  child: Text(
+                    a.label,
+                    style: context.texts.labelMedium?.copyWith(
+                        color: context.colors.onPrimaryContainer),
+                  ),
                 ),
             ],
           ),
         ],
       ],
-    );
+    ));
   }
 }
 
@@ -334,19 +388,19 @@ class _Headline extends StatelessWidget {
       children: [
         Row(
           children: [
-            Hero(tag: 'badge-${bidet.id}', child: TypeBadge(bidet.type, size: 52)),
+            Hero(tag: 'badge-${bidet.id}', child: ScoreTile(bidet, size: 68)),
             const SizedBox(width: Insets.md),
             Expanded(
               child: Semantics(
                 header: true,
                 child:
-                    Text(bidet.placeName, style: context.texts.headlineMedium),
+                    Text(bidet.placeName, style: context.texts.displaySmall),
               ),
             ),
           ],
         ),
         if (bidet.floor.isNotEmpty) ...[
-          const SizedBox(height: Insets.xs),
+          const SizedBox(height: Insets.md),
           Text(
             bidet.floor,
             style: context.texts.bodyLarge
@@ -405,14 +459,14 @@ class _FactRow extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 22, color: context.colors.onSurfaceVariant),
+              Icon(icon, size: 24, color: context.colors.primary),
               const SizedBox(width: Insets.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(label, style: context.texts.bodySmall),
-                    Text(value, style: context.texts.bodyMedium),
+                    Text(value, style: context.texts.titleSmall),
                   ],
                 ),
               ),
@@ -466,7 +520,7 @@ class _Ratings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = bidet.ratingCount;
-    return Column(
+    return Panel(child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionTitle(
@@ -494,7 +548,7 @@ class _Ratings extends StatelessWidget {
                         bidet.rating,
                         decimals: 1,
                         style: context.texts.displaySmall
-                            ?.copyWith(fontSize: 52, height: 1),
+                            ?.copyWith(fontSize: 64, height: 1),
                       ),
                       const SizedBox(height: Insets.xs),
                       Text('of 5, from $n rating${n == 1 ? '' : 's'}',
@@ -534,11 +588,10 @@ class _Ratings extends StatelessWidget {
                         curve: Curves.easeOutQuart,
                         builder: (context, v, _) => LinearProgressIndicator(
                           value: v,
-                          minHeight: 8,
-                          borderRadius: BorderRadius.circular(4),
-                          color: context.palette.spray,
-                          backgroundColor:
-                              context.colors.surfaceContainerHighest,
+                          minHeight: 10,
+                          borderRadius: BorderRadius.circular(5),
+                          color: context.colors.primary,
+                          backgroundColor: context.colors.primaryContainer,
                         ),
                       ),
                     ),
@@ -548,7 +601,7 @@ class _Ratings extends StatelessWidget {
             ),
         ],
       ],
-    );
+    ));
   }
 }
 

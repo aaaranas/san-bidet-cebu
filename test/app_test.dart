@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:san_bidet_cebu/app.dart';
 import 'package:san_bidet_cebu/core/ui.dart';
@@ -20,9 +19,7 @@ import 'fakes.dart';
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    GoogleFonts.config.allowRuntimeFetching = false;
     WidgetController.hitTestWarningShouldBeFatal = true;
-    await AppTheme.loadFonts();
     await Water.load();
   });
 

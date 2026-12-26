@@ -5,7 +5,6 @@ import '../../state/bidet_store.dart';
 import '../../widgets/bidet_bits.dart';
 import '../../widgets/common.dart';
 import '../../widgets/motion.dart';
-import '../../widgets/water.dart';
 
 class SearchField extends StatelessWidget {
   const SearchField({
@@ -23,18 +22,29 @@ class SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        elevation: floating ? 3 : 0,
-        shadowColor: Colors.black54,
-        color: context.colors.surface,
-        borderRadius: BorderRadius.circular(Radii.md),
+        elevation: floating ? 8 : 0,
+        shadowColor: const Color(0x800B1838),
+        color: floating ? context.palette.floating : context.palette.card,
+        borderRadius: BorderRadius.circular(30),
         child: TextField(
           controller: controller,
           onChanged: onChanged,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             hintText: 'Search a mall, floor or type',
-            fillColor: floating ? context.colors.surface : null,
-            prefixIcon: const Icon(Icons.search),
+            fillColor: floating ? context.palette.floating : null,
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(30),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(30),
+              borderSide: BorderSide(color: context.colors.primary, width: 2),
+            ),
+            prefixIcon: Padding(
+              padding: const EdgeInsets.only(left: 10, right: 4),
+              child: Icon(Icons.search, color: context.colors.primary),
+            ),
             suffixIcon: ValueListenableBuilder(
               valueListenable: controller,
               builder: (_, value, __) => value.text.isEmpty
@@ -76,9 +86,9 @@ class FilterChips extends StatelessWidget {
               on ? null : Icon(icon, color: context.colors.onSurfaceVariant),
           // The tick replaces the icon, so "on" is not shown by colour alone.
           selected: on,
-          checkmarkColor: context.colors.onPrimaryContainer,
-          elevation: wrap ? 0 : 2,
-          shadowColor: Colors.black45,
+          backgroundColor: wrap ? null : context.palette.floating,
+          elevation: wrap ? 0 : 4,
+          shadowColor: const Color(0x660B1838),
           onSelected: (_) => onChanged(next),
         );
 
@@ -125,9 +135,9 @@ class RoundMapButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        elevation: 3,
-        shadowColor: Colors.black54,
-        color: context.colors.surface,
+        elevation: 8,
+        shadowColor: const Color(0x800B1838),
+        color: context.palette.floating,
         shape: const CircleBorder(),
         child: IconButton(
           tooltip: tooltip,
@@ -169,56 +179,61 @@ class ResultsHeader extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Pressable(
-            child: WaterButton(
-              child: BusyButton(
-                label: 'Find the nearest bidet',
-                icon: Icons.near_me,
-                busy: locating,
-                onPressed: onNearest,
-              ),
+          MainAction(
+            child: BusyButton(
+              label: 'Find the nearest bidet',
+              icon: Icons.near_me,
+              busy: locating,
+              onPressed: onNearest,
             ),
           ),
-          const SizedBox(height: Insets.xs),
-          Row(
+          const SizedBox(height: Insets.md),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  liveRegion: true,
-                  child: Text(
-                    '$count bidet${count == 1 ? '' : 's'}',
-                    style: context.texts.titleSmall,
-                  ),
+              Semantics(
+                header: true,
+                liveRegion: true,
+                child: Text(
+                  '$count bidet${count == 1 ? '' : 's'}',
+                  style: context.texts.headlineSmall,
                 ),
               ),
-              if (query.isFiltering)
-                TextButton(
-                  onPressed: () => onChanged(query.cleared()),
-                  child: const Text('Clear filters'),
-                ),
-              PopupMenuButton<BidetSort>(
-                tooltip: 'Sort by',
-                initialValue: sort,
-                onSelected: onSort,
-                itemBuilder: (_) => [
-                  for (final s in BidetSort.values)
-                    PopupMenuItem(value: s, child: Text(s.label)),
-                ],
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.swap_vert, size: 18),
-                      const SizedBox(width: Insets.xs),
-                      Text(sort.label, style: context.texts.labelMedium),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (query.isFiltering)
+                    Flexible(
+                      child: TextButton(
+                        onPressed: () => onChanged(query.cleared()),
+                        child: const Text('Clear filters'),
+                      ),
+                    ),
+                  PopupMenuButton<BidetSort>(
+                    tooltip: 'Sort by',
+                    initialValue: sort,
+                    onSelected: onSort,
+                    itemBuilder: (_) => [
+                      for (final s in BidetSort.values)
+                        PopupMenuItem(value: s, child: Text(s.label)),
                     ],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(sort.label, style: context.texts.labelMedium),
+                          const Icon(Icons.expand_more, size: 20),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ],
           ),
+          const SizedBox(height: Insets.xs),
         ],
       );
 }
@@ -234,6 +249,11 @@ List<Widget> resultSlivers(
   required VoidCallback onAdd,
 }) {
   Widget fill(Widget child) => SliverToBoxAdapter(child: child);
+  // Can be scrolled clear of the dock.
+  Widget state(Widget child) => fill(Padding(
+        padding: EdgeInsets.only(bottom: context.bottomInset),
+        child: child,
+      ));
 
   if (store.bidets.isEmpty && store.status == StoreStatus.loading) {
     return [
@@ -245,7 +265,7 @@ List<Widget> resultSlivers(
   }
   if (store.status == StoreStatus.failed) {
     return [
-      fill(EmptyState(
+      state(EmptyState(
         icon: Icons.cloud_off_outlined,
         title: 'Could not load the map',
         message: 'Check your connection and try again.',
@@ -261,7 +281,7 @@ List<Widget> resultSlivers(
     if (store.status == StoreStatus.offline)
       fill(Padding(
         padding: const EdgeInsets.fromLTRB(
-            Insets.md, 0, Insets.md, Insets.md),
+            Insets.lg, 0, Insets.lg, Insets.md),
         child: Notice(
           icon: Icons.cloud_off_outlined,
           tone: Tone.caution,
@@ -273,7 +293,7 @@ List<Widget> resultSlivers(
         ),
       )),
     if (results.isEmpty)
-      fill(store.bidets.isEmpty
+      state(store.bidets.isEmpty
           ? EmptyState(
               icon: Icons.add_location_alt_outlined,
               title: 'No bidets mapped yet',
@@ -295,7 +315,8 @@ List<Widget> resultSlivers(
             ))
     else
       SliverPadding(
-        padding: const EdgeInsets.fromLTRB(Insets.sm, 0, Insets.sm, Insets.xl),
+        padding: EdgeInsets.fromLTRB(
+            Insets.lg, 0, Insets.lg, Insets.xl + context.bottomInset),
         sliver: SliverList.builder(
           itemCount: results.length,
           itemBuilder: (_, i) => SpringIn(

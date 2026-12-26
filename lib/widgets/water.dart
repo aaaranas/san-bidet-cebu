@@ -35,17 +35,15 @@ class _Frame extends ChangeNotifier {
   void tick() => notifyListeners();
 }
 
-/// Rippling pool water that answers to touch, with [child] on top.
+/// Rippling pool water that answers to touch, with [child] on top. Too lively
+/// to read text on: put words beside it or on a card.
 class Pool extends StatefulWidget {
-  const Pool({super.key, required this.child, this.ambient = false, this.scrim});
+  const Pool({super.key, required this.child, this.ambient = false});
 
   final Widget child;
 
   /// Keeps moving. Show a [PoolPauseButton] with it.
   final bool ambient;
-
-  /// Drawn between the water and the child, to keep text readable.
-  final Gradient? scrim;
 
   @override
   State<Pool> createState() => _PoolState();
@@ -133,12 +131,6 @@ class _PoolState extends State<Pool> with SingleTickerProviderStateMixin {
               child: CustomPaint(painter: _PoolPainter(this, night)),
             ),
           ),
-          if (widget.scrim != null)
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(gradient: widget.scrim),
-              ),
-            ),
           widget.child,
         ],
       ),
@@ -165,8 +157,8 @@ class _PoolPainter extends CustomPainter {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: night
-                ? const [Color(0xFF0D3B42), Color(0xFF06242B)]
-                : const [Color(0xFF3FA6A4), Color(0xFF0D6E74)],
+                ? const [Color(0xFF14318F), Color(0xFF0A1A55)]
+                : const [Color(0xFF5DB8F5), Color(0xFF1B62E4)],
           ).createShader(rect),
       );
       return;
@@ -203,51 +195,13 @@ class PoolPauseButton extends StatelessWidget {
           builder: (_, paused, __) => IconButton(
             tooltip: paused ? 'Move the water' : 'Still the water',
             style: IconButton.styleFrom(
-              backgroundColor: const Color(0x99042B30),
+              backgroundColor: const Color(0xB30B1838),
               foregroundColor: Colors.white,
             ),
             icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
             onPressed: () => Water.paused.value = !paused,
           ),
         );
-}
-
-/// The main action on a screen, made of water.
-class WaterButton extends StatelessWidget {
-  const WaterButton({super.key, required this.child});
-
-  /// A button. Its own fill is replaced by the water.
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(Radii.lg),
-        child: Pool(
-          scrim: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xA3034A44), Color(0xBF033F3A)],
-          ),
-          child: FilledButtonTheme(
-            data: FilledButtonThemeData(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.transparent,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: Colors.transparent,
-                disabledForegroundColor: Colors.white,
-                shadowColor: Colors.transparent,
-                minimumSize: const Size(48, 56),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                textStyle: context.texts.titleMedium,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(Radii.lg),
-                ),
-              ),
-            ),
-            child: child,
-          ),
-        ),
-      );
 }
 
 /// A glass ball filled in proportion to a score. Decorative: always put the
@@ -393,7 +347,7 @@ class _OrbPainter extends CustomPainter {
       ..drawOval(
         foot.deflate(d * 0.035).shift(Offset(d * 0.05, 0)),
         Paint()
-          ..color = const Color(0xFF52D6C4).withValues(alpha: 0.45 * orb._level)
+          ..color = const Color(0xFF5AA8FF).withValues(alpha: 0.45 * orb._level)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, d * 0.03),
       );
 
@@ -403,10 +357,10 @@ class _OrbPainter extends CustomPainter {
       canvas
         ..save()
         ..clipPath(Path()..addOval(ball))
-        ..drawRect(ball, Paint()..color = const Color(0x332A9D95))
+        ..drawRect(ball, Paint()..color = const Color(0x332F6FE8))
         ..drawRect(
           Rect.fromLTRB(0, d * (1 - orb._level), d, d),
-          Paint()..color = const Color(0xFF2A9D95),
+          Paint()..color = const Color(0xFF2F6FE8),
         )
         ..restore();
       return;
