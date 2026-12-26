@@ -1,17 +1,60 @@
 # SanBidet Cebu
 
-Find a toilet with a bidet in Cebu. Anyone can browse the map, signed-in users
-add places, and a moderator approves each one before it goes live. One Flutter
-codebase ships as a **web app** (Vercel) and an **Android APK**, with Supabase
-behind it.
+Find a toilet with a bidet in Cebu. Anyone can browse the map. Signed-in users
+add and rate bidets, and a moderator approves each new one before it goes live.
+One Flutter codebase ships as a **web app** (Vercel) and an **Android APK**,
+with Supabase behind it.
 
-## What it does
+## Features
+
+### Who can do what
 
 | Who | Can |
 | --- | --- |
-| Anyone | See the map and list, filter (open now, free, step-free, type…), find the nearest, get directions, save places on the device, share a link |
-| Signed in | Add a bidet, fix and resend one that was sent back, rate, confirm "it is here and works", report a problem |
-| Moderator | Approve, edit or send back submissions, handle reports, remove listings, export GeoJSON / KML / CSV |
+| Anyone | Browse the map and list, search and filter, find the nearest, get directions, read reviews, save places on the device, share a link |
+| Signed in | Add a bidet, fix and resend one that was sent back, rate and review, mark reviews helpful, confirm "It is here and works", report a problem |
+| Moderator | Approve, edit or send back submissions, check review comments, handle reports, take listings down, export map data |
+
+### Explore
+
+- **Map and list** show the same results. Pins that overlap are grouped.
+- **Search** by place, floor or type.
+- **Filters:** open now, free, step-free, no purchase needed, rated 4+, and type
+  (spray hose, bidet seat, tabo).
+- **Sort** by nearest, top rated or newest.
+- **Find the nearest bidet** skips places known to be closed. Directions open in
+  Google Maps, on foot.
+- **Layers** offers eight backgrounds: streets, detailed (OpenStreetMap),
+  satellite, hybrid, topographic, terrain, light and dark. The choice is
+  remembered on the device.
+- **5-minute walking range**, also in Layers, shades the area around each bidet,
+  so the gaps show where the map needs more.
+- **Offline:** the last list loaded stays on the device for when there is no
+  signal. The map background still needs a connection.
+
+### Adding a bidet
+
+Use the current location or place a pin, then give the type, who can use it, any
+fee, opening hours, amenities and an optional photo. The form points out bidets
+already listed nearby. If a moderator sends it back, the reason appears under
+**You**, where it can be fixed and resent.
+
+### Ratings and community
+
+- A rating scores cleanliness, water pressure, ease of access and privacy, with an
+  optional comment. Scores count at once; comments wait for a moderator.
+- **Community** shows the latest reviews, the top contributors and bidets nobody
+  has rated yet.
+
+### Moderation
+
+**Review** has four tabs: Queue, Reports, Comments and Live. Possible duplicates
+are flagged in the queue. The export (GeoJSON, KML or CSV) holds every bidet with
+its status, including those waiting or sent back.
+
+### Accounts
+
+Sign in with email and password or with Google. Passwords can be reset by email.
 
 ## Try it without a backend
 
@@ -79,7 +122,7 @@ environment variables; [`build.sh`](build.sh) forwards them.
 | Name | Default |
 | --- | --- |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | The current project |
-| `WEB_ORIGIN` | On web, the address it is served from. Mobile builds use it for shared links |
+| `WEB_ORIGIN` | On web, the address it is served from. On Android, `https://san-bidet-cebu-admin.vercel.app`; set it if your web app lives elsewhere, or shared links go there |
 | `STREET_TILES`, `STREET_ATTRIBUTION` | Esri World Street Map |
 
 The map needs no access token. Check the tile provider's terms before heavy or
@@ -93,16 +136,7 @@ commercial use.
   the form.
 - **QGIS:** connect to the database and load the `bidets_gis` view, which has a
   proper point geometry. Or use the GeoJSON or KML export in Review.
-- **Community** lists approved reviews, top contributors and bidets nobody has
-  rated. Scores count at once; comments wait for a moderator (Review, Comments).
-- Water is the app's signature look: `shaders/pool.frag` and `shaders/orb.frag`,
-  used through `lib/widgets/water.dart`. Springs are in `lib/widgets/motion.dart`.
-  Both stop under the system's "reduce motion" setting.
-- The map groups overlapping pins. Layers offers eight backgrounds: streets,
-  detailed (OpenStreetMap), satellite, hybrid, topographic, terrain, light and
-  dark. They are defined in `lib/features/map/map_style.dart`.
-- **5-minute walking range** (in Layers) shades the area around
-  each bidet, so the gaps show where the map needs more.
+- Map backgrounds are defined in `lib/features/map/map_style.dart`.
 
 ## Architecture
 
@@ -115,10 +149,12 @@ lib/
   state/                 Session, bidets (with offline copy), saved, location
   services/              Location, directions and sharing, GIS export
   features/              One folder per screen
-  widgets/               Shared pieces
+  widgets/               Shared pieces, including the water and motion effects
+shaders/                 The water effects
 supabase/migrations/     Schema and security rules
 supabase/tests/          Checks of those rules
 tool/demo.dart           The app on a fake backend
+tool/brand/              Icon master and font builder
 ```
 
 Screens depend on the repository **interfaces**, resolved from `AppScope`
@@ -146,6 +182,9 @@ offers everything the map does.
 - **Icon:** `tool/brand/mark.svg` is the master: a bidet from the side, whose jet of
   water makes it a b. The Android vector icons repeat its paths, and the PNG and ICO
   files are rendered from it.
+- **Water:** the app's signature look, drawn by `shaders/pool.frag` and
+  `shaders/orb.frag` through `lib/widgets/water.dart`. Springs are in
+  `lib/widgets/motion.dart`. Both stop under the system's "reduce motion" setting.
 
 ## Building
 
@@ -191,14 +230,17 @@ in. Both the keystore and `key.properties` are gitignored.
 
 CI ([`.github/workflows/android-release.yml`](.github/workflows/android-release.yml))
 builds signed APKs on a `v*` tag from the `KEYSTORE_BASE64`,
-`KEYSTORE_PASSWORD`, `KEY_PASSWORD` and `KEY_ALIAS` secrets.
+`KEYSTORE_PASSWORD`, `KEY_PASSWORD` and `KEY_ALIAS` secrets. It also needs
+`SUPABASE_URL` and `SUPABASE_ANON_KEY`: left unset, they reach the app empty
+instead of using the defaults, and it cannot connect.
 
 ### Deep links
 
 `/bidet/<id>` is a real URL on web and an Android App Link. To make links open
 the app instead of the browser:
 
-1. Set your production domain in `android:host` in
+1. Set your production domain in `android:host` (now
+   `san-bidet-cebu-admin.vercel.app`) in
    [`android/app/src/main/AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml).
 2. Get your signing fingerprint:
    `keytool -list -v -keystore upload-keystore.jks -alias upload`
@@ -220,9 +262,6 @@ guest, a contributor and a moderator.
 ## Permissions
 
 `android/app/src/main/AndroidManifest.xml` declares `INTERNET`,
-`ACCESS_NETWORK_STATE`, `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`
-explicitly. **Do not remove these.** `INTERNET` used to arrive only via the
-`firebase-firestore` AAR, so dropping that unused dependency would have
-silently stripped network access from release builds. The location permissions
-were never declared at all, which meant `geolocator` was denied immediately and
-bidets could not be submitted from the APK.
+`ACCESS_NETWORK_STATE`, `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`.
+**Do not remove these.** Without them a release build has no network access, or
+cannot find the nearest bidet or use the current location when adding one.
