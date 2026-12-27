@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/link.dart';
 
 import '../../core/app_scope.dart';
 import '../../core/router.dart';
@@ -62,7 +63,28 @@ class _SignedOut extends StatelessWidget {
                 child: const Text('Sign in'),
               ),
             ),
+            const SizedBox(height: Insets.lg),
+            const _BuiltBy(),
+            // Clear of the dock on phones.
+            SizedBox(height: context.bottomInset),
           ],
+        ),
+      );
+}
+
+/// Credits the maker, with a link to their site.
+class _BuiltBy extends StatelessWidget {
+  const _BuiltBy();
+
+  static final _site = Uri.parse('https://andre-milan-aranas.vercel.app');
+
+  @override
+  Widget build(BuildContext context) => Link(
+        uri: _site,
+        target: LinkTarget.blank,
+        builder: (context, open) => TextButton(
+          onPressed: open,
+          child: const Text('Built by Andre Milan Arañas'),
         ),
       );
 }
@@ -199,6 +221,8 @@ class _ContributionsState extends State<_Contributions> {
                       onEdit: () => _open(Routes.editBidet(b.id)),
                       onRemove: () => _withdraw(b),
                     ),
+                const SizedBox(height: Insets.xl),
+                const Center(child: _BuiltBy()),
               ],
             ),
           ),
